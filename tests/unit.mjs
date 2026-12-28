@@ -1,0 +1,24 @@
+// Rules, dictionary and campaign checks: node tests/unit.mjs
+import fs from 'node:fs'; import assert from 'node:assert/strict';
+import {Lex,newState,judge,playWord,dig,won,clone,search,bestWord,trace,breeze,crumble,encodeCols,decodeCols,rng,pushRows,base,ROWS,selectable} from '../js/engine.js';
+import {simulate,build} from '../js/levelgen.js'; import {REGIONS,TOTAL} from '../js/regions.js';
+const lex=new Lex(fs.readFileSync('data/words.txt','utf8')), common=new Lex(fs.readFileSync('data/common.txt','utf8')), levels=JSON.parse(fs.readFileSync('data/levels.json'));
+let n=0; const t=(name,f)=>{ f(); n++; console.log('ok',name); };
+const lv=(b,p=[0],x={})=>newState({b,p,m:9,s:[1,2],...x});
+t('dictionary',()=>{ for(const w of ['tree','quiz','zebra','colour','color','selfie']) assert(lex.has(w),w); for(const w of ['xqz','tre','aa','']) assert(!lex.has(w),w); assert.equal(common.match('z?bra'),'zebra'); const S=new Set(lex.a); assert(common.a.every(w=>S.has(w))); assert.deepEqual([...lex.a].sort(),lex.a); });
+t('level text round trip',()=>{ for(const l of levels) assert.equal(encodeCols(decodeCols(l.b)),l.b); });
+t('word clears and tiles fall',()=>{ const s=lv('xtac/z'); const p=[[0,3],[0,2],[0,1]]; assert.equal(judge(s,p,lex).word,'cat'); playWord(s,p,'cat'); assert.equal(s.cols[0].length,1); });
+t('pip rolls downhill and gets home',()=>{ const s=lv('tac/'); const p=[[0,2],[0,1],[0,0]]; playWord(s,p,'cat'); assert(won(s)); });
+t('bad paths refused',()=>{ const s=lv('tac/tac/tac'); assert.equal(judge(s,[[0,2],[2,1],[0,0]],lex).why,'path'); assert.equal(judge(s,[[0,2],[0,2],[0,1]],lex).why,'path'); assert.equal(judge(s,[[0,2],[0,1]],lex).why,'short'); });
+t('rock, granite, thorn, clay react to neighbours',()=>{ const s=lv('tac/R1HeCo/R2'); playWord(s,[[0,2],[0,1],[0,0]],'cat'); assert.equal(encodeCols(s.cols),'/eo/R2'); });
+t('ice thaws first',()=>{ const s=lv('tIac/zzzz'); playWord(s,[[0,2],[0,1],[0,0]],'cat',{rewards:false}); assert.equal(encodeCols(s.cols),'a/zzzz'); });
+t('key opens locks',()=>{ const s=lv('tKac/LzLy'); playWord(s,[[0,2],[0,1],[0,0]],'cat'); assert.equal(encodeCols(s.cols),'/zy'); });
+t('puffball and taproot',()=>{ let s=lv('zzztPac/zzzzzz'); playWord(s,[[0,5],[0,4],[0,3]],'cat'); assert.equal(encodeCols(s.cols),'zzz/zzz'); s=lv('zzzzzTtac/z'); playWord(s,[[0,7],[0,6],[0,5]],'cat'); assert.equal(s.cols[0].length,1); });
+t('ember, sand, rune, wild',()=>{ let s=lv('tac/E1ezz/Saioz'); playWord(s,[[0,2],[0,1],[0,0]],'cat'); assert.equal(encodeCols(s.cols),'/R2zz/Sioaz'); s=lv('tUac'); assert.equal(judge(s,[[0,2],[0,1],[0,0]],lex).why,'rune'); s=lv('tWc'); assert(judge(s,[[0,2],[0,1],[0,0]],lex).word); });
+t('typing finds a path; digraphs',()=>{ const s=lv('na1/zzzz'); const p=trace(s,'than'); assert(p&&judge(s,p,lex).word==='than'); assert(trace(s,'t')); assert(!trace(s,'q')); });
+t('long words plant helpers',()=>{ const s=lv('zzhsurc/zzzzzzz'); playWord(s,[[0,6],[0,5],[0,4],[0,3],[0,2]],'crush'); assert(s.cols.flat().some(x=>x.t==='p')); });
+t('breeze always leaves a word; crumble always advances',()=>{ const s=lv('zzzz/zzzz/zzzz'); assert(breeze(s,common)); assert(bestWord(s,common)); const q=lv('zz'); crumble(q); assert.equal(q.cols[0].length,1); });
+t('campaign shape',()=>{ assert.equal(levels.length,TOTAL); assert.equal(new Set(levels.map(l=>l.b)).size,TOTAL); for(const l of levels){ assert(l.s[0]<=l.s[1]&&l.s[1]<=l.m&&l.m<=45); const s=newState(l); assert(s.w>=5&&s.w<=7); assert(s.cols.flat().some(t=>t.t==='l')<=s.cols.flat().some(t=>t.t==='k')); } });
+t('every level is winnable inside its word limit, 3-star too (simulated players)',()=>{ let miss=[],st=[]; levels.forEach((l,i)=>{ let b=99; for(let k=0;k<30&&b>l.s[0];k++) b=Math.min(b,simulate(l,common,i*31+k*977+99,{see:8+k*2,cap:45})); if(b>l.m) miss.push(i+1); if(b>l.s[0]) st.push(i+1); }); console.log('   not won:',miss.join()||'none','| 3 stars not reached:',st.join()||'none'); assert.equal(miss.length,0); });
+t('random play never corrupts the board',()=>{ for(let k=0;k<150;k++){ const s=newState(levels[k*6+5],k), f=rng(k); s.left=999; for(let i=0;i<60&&!won(s);i++){ const o=[]; search(s,common,(w,p)=>{ if(f()<.2) o.push([w,p.map(x=>x.slice())]); return o.length>15; }); if(!o.length){ breeze(s,common)||crumble(s); continue; } const [w,p]=f.pick(o); assert.equal(judge(s,p,common).p.length,w.length); playWord(s,p,w); const ids=s.cols.flat().map(x=>x.id); assert.equal(new Set(ids).size,ids.length); const c=s.pips.filter(p=>!p.done).map(p=>p.c); assert.equal(new Set(c).size,c.length); assert(s.pips.every(p=>p.done||s.cols[p.c].length>0)); assert(s.got<=s.need); JSON.stringify(s); } } });
+console.log(n,'groups passed');

@@ -1,0 +1,18 @@
+// All sound is synthesised: no audio files.
+let ctx,master,mus,sfxG,timer,step=0,next=0,root=220,on={sfx:true,music:true},tempo=.42,seq=[];
+const PENT=[0,2,4,7,9,12,14,16,19,21,24];
+export function unlock(){ if(!ctx){ const A=window.AudioContext||window.webkitAudioContext; if(!A) return; try{ ctx=new A; }catch{ return; } master=ctx.createGain(); master.gain.value=.8; const c=ctx.createDynamicsCompressor(); master.connect(c); c.connect(ctx.destination); sfxG=ctx.createGain(); sfxG.connect(master); mus=ctx.createGain(); mus.gain.value=.3; const dl=ctx.createDelay(1), fb=ctx.createGain(); dl.delayTime.value=.33; fb.gain.value=.33; mus.connect(master); mus.connect(dl); dl.connect(fb); fb.connect(dl); fb.connect(master); }
+  if(ctx.state!=='running') ctx.resume().catch(()=>{}); if(!timer) timer=setInterval(tick,120); }
+export function configure(s){ on={...on,...s}; }
+export function region(r){ root=[196,220,207.7,185,246.9,174.6,164.8,196,220,233.1][r%10]*(r>9?.89:1); tempo=.36+(r*7%5)*.03; seq=[]; const f=n=>{ const x=Math.sin(n*91.7+r*13.1)*4375; return x-Math.floor(x); }; for(let i=0;i<32;i++) seq.push(f(i)<.55?Math.floor(f(i+50)*8):-1); for(let i=0;i<8;i++) seq[i+16]=seq[i]; }
+export function hush(h){ if(!ctx) return; if(h) ctx.suspend().catch(()=>{}); else ctx.resume().catch(()=>{}); }
+function note(f,t,d,g,type,out,slide){ const o=ctx.createOscillator(),a=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f,t); if(slide) o.frequency.exponentialRampToValueAtTime(slide,t+d); a.gain.setValueAtTime(.0001,t); a.gain.exponentialRampToValueAtTime(g,t+.008); a.gain.exponentialRampToValueAtTime(.0001,t+d); o.connect(a); a.connect(out); o.start(t); o.stop(t+d+.03); }
+function tick(){ if(!ctx||ctx.state!=='running'||!on.music) return; const now=ctx.currentTime; if(next<now) next=now+.05; if(!seq.length) region(0); while(next<now+.35){ const i=step%32,n=seq[i]; if(n>=0){ const f=root*2**(PENT[n]/12)*2; note(f,next,.9,.16,'sine',mus); note(f*3,next,.12,.03,'sine',mus); } if(step%16===0){ const c=[0,9,5,7][(step/16|0)%4]; for(const k of [0,7,16]) note(root*2**((c+k)/12)*.5,next,tempo*15,.045,'triangle',mus); } step++; next+=tempo*.5; } }
+const go=f=>{ if(ctx&&ctx.state==='running'&&on.sfx) f(ctx.currentTime); };
+function noise(t,d,g,freq){ const n=Math.floor(ctx.sampleRate*d),b=ctx.createBuffer(1,n,ctx.sampleRate),x=b.getChannelData(0); for(let i=0;i<n;i++) x[i]=(Math.random()*2-1)*(1-i/n)**2; const s=ctx.createBufferSource(); s.buffer=b; const l=ctx.createBiquadFilter(); l.type='lowpass'; l.frequency.value=freq; const a=ctx.createGain(); a.gain.value=g; s.connect(l); l.connect(a); a.connect(sfxG); s.start(t); }
+export const sfx={
+  pick:i=>go(t=>note(392*2**(PENT[Math.min(i,10)]/12),t,.13,.16,'triangle',sfxG)), back:()=>go(t=>note(300,t,.09,.1,'triangle',sfxG)),
+  bad:()=>go(t=>{ note(170,t,.16,.16,'square',sfxG,110); }), word:n=>go(t=>{ noise(t,.28,.5,900); for(let i=0;i<Math.min(n,8);i++) note(523*2**(PENT[i]/12),t+i*.05,.25,.13,'triangle',sfxG); }),
+  land:()=>go(t=>{ note(150,t,.12,.3,'sine',sfxG,60); }), pop:()=>go(t=>{ noise(t,.4,.8,1800); note(120,t,.35,.45,'sine',sfxG,38); }), crack:()=>go(t=>noise(t,.12,.5,2600)),
+  splash:()=>go(t=>{ noise(t,.5,.4,3200); note(700,t,.3,.12,'sine',sfxG,1400); }), win:()=>go(t=>[0,4,7,12,16,19].forEach((k,i)=>note(392*2**(k/12),t+i*.09,.55,.17,'triangle',sfxG))),
+  lose:()=>go(t=>[7,4,0].forEach((k,i)=>note(262*2**(k/12),t+i*.17,.4,.16,'triangle',sfxG))), tap:()=>go(t=>note(520,t,.06,.1,'sine',sfxG)), star:i=>go(t=>note(784*2**([0,4,7][i]/12),t,.5,.2,'triangle',sfxG)), gift:()=>go(t=>[12,16,24].forEach((k,i)=>note(392*2**(k/12),t+.15+i*.06,.3,.12,'sine',sfxG)))};
