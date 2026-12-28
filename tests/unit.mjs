@@ -1,6 +1,6 @@
 // Rules, dictionary and campaign checks: node tests/unit.mjs   (campaign part runs on every core)
 import fs from 'node:fs'; import os from 'node:os'; import assert from 'node:assert/strict'; import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
-import {peek,walls,Lex,newState,judge,playWord,dig,boom,won,clone,bestWord,assign,improve,cost,breeze,crumble,encodeCols,decodeCols,rng,pushRows,trimTop,depth,height,view,hasWord,keyPossible,KEY_COINS} from '../js/engine.js';
+import {peek,walls,ledge,Lex,newState,judge,playWord,dig,boom,won,clone,bestWord,assign,improve,cost,breeze,crumble,encodeCols,decodeCols,rng,pushRows,trimTop,depth,height,view,hasWord,keyPossible,KEY_COINS} from '../js/engine.js';
 import {simulate} from '../js/levelgen.js'; import {TOTAL} from '../js/regions.js';
 const lex=new Lex(fs.readFileSync('data/words.txt','utf8')), common=new Lex(fs.readFileSync('data/common.txt','utf8')), levels=JSON.parse(fs.readFileSync('data/levels.json')), words=common.a.filter(w=>w.length<=6);
 if(!isMainThread){ // plays its share of the campaign with a simulated player, and at random
@@ -27,6 +27,7 @@ t('typing finds tiles, digraphs and half-typed words too',()=>{ const s=lv('na1/
 t('better-placed twins are used',()=>{ const s=lv('tac/zaz'); const p=improve(s,[[0,2],[1,1],[0,0]],'cat'); assert.deepEqual(p,[[0,2],[0,1],[0,0]]); });
 t('long words plant helpers',()=>{ const s=lv('zzhsurc/zzzzzzz'); playWord(s,[[0,6],[0,5],[0,4],[0,3],[0,2]],'crush'); assert(s.cols.flat().some(x=>x?.t==='p')); });
 t('shuffle always leaves a word; crumble always advances',()=>{ const s=lv('zzzz/zzzz/zzzz'); assert(breeze(s,common)); assert(hasWord(s,common)); const q=lv('zz'); crumble(q); assert.equal(q.pips[0].r,1); });
+t('a worm paces only where there is ground under it and nothing in the way',()=>{ const s=lv('abcd/ab../a.../ab../abcd',[2]), p=s.pips[0]; const at=(c,r)=>ledge(s,{c,r}); assert.deepEqual(at(2,1),[2,2]); assert.deepEqual(at(1,2),[1,1]); assert.deepEqual(at(3,2),[3,3]); const f=lv('ab./ab./abc/ab./ab.',[0]); assert.deepEqual(ledge(f,{c:0,r:2}),[0,1]); assert.deepEqual(ledge(f,{c:4,r:2}),[3,4]); });
 t('bonus word pays once; knows when it is out of reach',()=>{ const s=lv('tactac',[0],{k:'cat'}); assert(keyPossible(s)); playWord(s,[[0,5],[0,4],[0,3]],'cat'); assert(s.keyDone); assert.equal(s.dew,KEY_COINS); playWord(s,[[0,2],[0,1],[0,0]],'cat'); assert.equal(s.dew,KEY_COINS); assert(!keyPossible(lv('tac/zzz/zzz',[0],{k:'zebra'}))); });
 t('endless ground grows below and is trimmed above',()=>{ const s=newState({b:'zzzzzzzzzzzzzzzzzztac/zzzzzzzzzzzzzzzzzzzzz',p:[0],deep:1}); playWord(s,[[0,20],[0,19],[0,18]],'cat'); assert.equal(depth(s),3); pushRows(s,Array.from({length:4},()=>[{t:'',ch:'e'},null])); assert.equal(depth(s),3); assert.equal(s.pips[0].r,22); const h=height(s); trimTop(s,1); assert(height(s)<=h); assert.equal(depth(s),3); });
 t('every bonus word can be spelled from the first screen',()=>{ for(const [i,l] of levels.entries()){ const s=newState(l), p=assign(s,l.k); assert(p,'level '+(i+1)); assert.equal(judge(s,p,common).p.length,l.k.length); } });

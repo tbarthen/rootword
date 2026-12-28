@@ -57,6 +57,8 @@ export const sfx={
   root:go(t=>{ [67,72,76,79,84].forEach((m,i)=>{ wood(m,t+i*.075,.2); bell(m+12,t+i*.075,.08); }); [72,76,79].forEach(m=>tone(hz(m),t+.4,.9,.08,{type:'triangle',att:.03})); hum(t+.46,[[79,0,.12],[84,.13,.4]],.18); }), // the bonus word
   wind:go(t=>{ hiss(t,.8,.34,420,{to:1500,q:.8,att:.25}); [79,84,88].forEach((m,i)=>bell(m,t+.15+i*.12,.06)); }),
   squawk:go((t,n=2)=>{ for(let i=0;i<Math.min(n,2);i++){ hiss(t+i*.24,.12,.8,1050,{q:3.5,to:760,att:.015}); tone(430,t+i*.24,.12,.22,{type:'triangle',to:300,att:.015}); } }), // a distant caw
+  // the beak coming down through the ground: 0 a near miss, 1 got it, 2 pulled out like a cork
+  peck:go((t,n=0)=>{ if(n<2){ tone(150,t,.22,.75,{to:52,bend:.12}); wood(n?43:47,t,.42,sfxG,.14); hiss(t,.07,.4,1100); for(let i=0;i<3;i++) earth(t+.04+i*.05,.26); if(n) voice(t+.12,76,84,.22,.42); } else { tone(260,t,.12,.5,{to:900,bend:.09}); hiss(t,.03,.3,1500); voice(t+.06,74,88,.55,.45,1); earth(t+.1,.2); } }),
   shoo:go(t=>{ for(let i=0;i<4;i++) hiss(t+i*.1,.1,.26-i*.05,700,{q:.8,to:380,att:.03}); tone(420,t+.1,.4,.16,{to:940,bend:.35,att:.04}); hum(t+.5,[[76,0,.1],[84,.11,.25]],.16); }), // wings flapping off
   tick:go(t=>wood(84,t,.55,sfxG,.08)),
   win:go(t=>{ const b=.13; [[67,0],[72,1],[76,2],[79,3],[84,4.5]].forEach(([m,k])=>{ wood(m,t+k*b,.28); bell(m+12,t+k*b,.10); }); [60,67,72,76].forEach(m=>tone(hz(m),t+4.5*b,1.3,.09,{type:'triangle',att:.03})); [91,96,100,103,108].forEach((m,i)=>bell(m,t+5.5*b+i*.07,.06)); hum(t+6*b,[[79,0,.1],[84,.12,.1],[88,.24,.45]],.18); }),
