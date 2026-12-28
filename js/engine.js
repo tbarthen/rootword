@@ -28,6 +28,15 @@ export class Lex{
     return go(0,0,this.a.length); }
 }
 
+/* ---------- root words: one bonus word per level ---------- */
+export const KEY_WORDS=2, KEY_DEW=10;
+// picks a word that can be spelled on the board right now, as long as possible up to `len`
+export function rootWord(s,lex,len,f){ const by={}; search(s,lex,w=>{ if(!/^(gimme|gonna|gotta|wanna)$/.test(w)) (by[w.length]??=new Set).add(w); },{max:len});
+  for(let n=len;n>2;n--) if(by[n]){ const all=[...by[n]].sort(), plain=all.filter(w=>!/(s|ed|er|ing|est|ly)$/.test(w)); return f.pick(plain.length?plain:all); } return ''; }
+// false once the letters left in the ground can no longer make it
+export function keyPossible(s){ let pool='',wild=0; for(const c of s.cols) for(const t of c){ if(t.t==='w') wild++; else pool+=t.t==='s'?t.alt[0]:t.ch; } const n={}; for(const c of pool) n[c]=(n[c]||0)+1; for(const c of s.key) if(!n[c]||n[c]--<=0){ if(s.cols.some(q=>q.some(t=>t.t==='s'&&t.alt.includes(c)))) continue; if(wild-->0) continue; return false; } return true; }
+export function findPath(s,lex,word){ let p=null; const one=new Lex(word); search(s,one,(w,path)=>{ p=path.map(x=>x.slice()); return true; },{max:word.length}); return p; }
+
 /* ---------- level text format ---------- */
 const enc=ch=>{ const i=DIGRAPHS.indexOf(ch); return i<0?ch:String(i); };
 const dec=c=>c>='0'&&c<='9'?DIGRAPHS[+c]:c;
@@ -47,7 +56,7 @@ export function decodeCols(s){ return s.split('/').map(c=>{ const out=[]; let i=
 export function newState(level, seed=1){
   let id=1; const cols=decodeCols(level.b).map(c=>c.map(t=>({...t,id:id++})));
   return { cols, w:cols.length, pips:level.p.map(c=>({c,done:false,dir:1})), left:level.m, used:0, need:cols.flat().filter(t=>t.t==='a').length, got:0,
-    creep:!!level.c, score:0, dew:0, seed, id, added:0, best:'' };
+    creep:!!level.c, key:level.k||'', keyDone:false, score:0, dew:0, seed, id, added:0, best:'' };
 }
 export const clone=s=>({...s,cols:s.cols.map(c=>c.map(t=>({...t}))),pips:s.pips.map(p=>({...p}))});
 export const active=s=>s.pips.filter(p=>!p.done);
@@ -99,6 +108,7 @@ export function playWord(s,path,word,{rewards=true}={}){
   const ev=[]; const last=path[path.length-1]; const hadRune=path.some(([c,r])=>s.cols[c][r].t==='u');
   const pts=wordScore(s,path,word); s.score+=pts; s.used++; s.left--; if(word.length>s.best.length) s.best=word;
   ev.push({k:'word',word,pts,c:last[0],r:last[1]});
+  if(s.key&&!s.keyDone&&word===s.key){ s.keyDone=true; s.left+=KEY_WORDS; s.dew+=KEY_DEW; ev.push({k:'key'},{k:'extra',n:KEY_WORDS}); }
   const {thorns}=clearCells(s,path,ev);
   // end of turn: embers, shifters, creeping thorns
   for(const col of s.cols) for(const t of col){

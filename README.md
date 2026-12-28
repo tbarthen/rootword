@@ -1,6 +1,6 @@
 # Rootword
 
-An original word game, installable as a PWA. Spell words from touching tiles, clear the soil, and roll Pip the seed down to the spring. 1,000 levels in 20 layers, a daily dig, an endless dig, and a 200-plant garden. No accounts, ads, tracking or purchases.
+An original word game, installable as a PWA. Spell words from touching tiles, clear the soil, and bring a seed down to the spring. 1,000 levels in 20 layers, a daily dig, an endless dig, a bonus "root word" in every level, and a 200-plate herbarium. No accounts, ads, tracking or purchases.
 
 ## Run it locally
 `npm start`, then open http://localhost:8080 (Node 18+, nothing to install).
