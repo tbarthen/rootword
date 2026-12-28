@@ -1,6 +1,6 @@
 # Rootword
 
-An original word game, installable as a PWA. Tap any letters you can see to spell a word; used letters vanish, and a worm wriggles down the tunnel you dig, to the treasure, before the early bird catches up. 1,000 levels through twelve places (gardens, fossils, reefs, shipwrecks, ocean trenches, the moon), a daily dig, an endless dig, a bonus word in every level and a garden of 200 flowers. The bird can be switched off. No accounts, ads, tracking or purchases.
+An original word game, installable as a PWA. Tap any letters you can see to spell a word; used letters vanish, and a worm wriggles down the tunnel you dig, to the treasure, before the raven catches up. 1,000 levels through twelve storybook places (a secret garden, fossil hills, coral, shipwrecks, catacombs, a fire mountain, the far moon), a daily dig, an endless dig, a bonus word in every level and a garden of 200 flowers. The raven can be switched off. No accounts, ads, tracking or purchases.
 
 ## Run it locally
 `npm start`, then open http://localhost:8080 (Node 18+, nothing to install).
@@ -15,4 +15,6 @@ It is a folder of static files with no build step. Upload the folder to any HTTP
 ## Changing it
 After any edit run `node tools/build-sw.mjs`, or installed copies keep the old version. Players then get the update by themselves the next time they open the game online. `npm run levels` regenerates the campaign. Tests: `npm test`; with Playwright installed and the server running, `node tests/e2e.mjs` and `node tests/pwa.mjs`; `xvfb-run node tests/webkit.mjs` for WebKitGTK.
 
-Word list: SCOWL (data/WORDLIST-LICENSE.txt). Fonts: SIL Open Font License (fonts/).
+The pictures in `art/` are rendered with Blender. `tools/art` has the scripts and how to run them.
+
+Pictures: CC0 sources, listed in art/CREDITS.md. Word list: SCOWL (data/WORDLIST-LICENSE.txt). Fonts: SIL Open Font License (fonts/).
