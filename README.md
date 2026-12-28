@@ -1,6 +1,6 @@
 # Rootword
 
-An original word game, installable as a PWA. Tap any letters you can see to spell a word; used letters vanish, and a worm wriggles down the tunnel you dig, to the treasure, before the raven catches up. 1,000 levels through twelve storybook places (a secret garden, fossil hills, coral, shipwrecks, catacombs, a fire mountain, the far moon), a daily dig, an endless dig, a bonus word in every level and a garden of 200 flowers. The raven can be switched off. No accounts, ads, tracking or purchases.
+An original word game, installable as a PWA. Tap any letters you can see to spell a word; used letters vanish, the bricks above drop to fill the gap, and a worm sinks lower with every brick you clear under it, to the treasure, before the raven catches up. 1,000 levels through twelve storybook places (a secret garden, fossil hills, coral, shipwrecks, catacombs, a fire mountain, the far moon), a daily dig, an endless dig, a bonus word in every level and a garden of 200 flowers. The raven can be switched off. No accounts, ads, tracking or purchases.
 
 ## Run it locally
 `npm start`, then open http://localhost:8080 (Node 18+, nothing to install).

@@ -3,8 +3,6 @@ import {rng,letter,newState,clone,playWord,won,cost,breeze,crumble,encodeCols,DI
 import {REGIONS,PER} from './regions.js';
 
 export function build(seed,o){ const f=rng(seed); const {w,d,twin,creep,mix,dens}=o; const cols=Array.from({length:w},()=>Array.from({length:d},()=>({t:'',ch:''}))); let p=[w>>1];
-  // hollows: little caves that show what is behind the ground, and make handy short cuts
-  for(let k=0;k<(o.hollows||0);k++){ let x=f.int(w),y=2+f.int(d-5); for(let j=2+f.int(3);j>0;j--){ if(cols[x]?.[y]&&y>0&&y<d-2) cols[x][y]=null; if(f()<.7) x+=f()<.5?1:-1; else y--; x=Math.max(0,Math.min(w-1,x)); } }
   if(twin){ const x=f.int(w),y=Math.round(d*(.3+f()*.35)); for(let a=-1;a<2;a++) for(let b=-1;b<2;b++) if(cols[x+a]&&!cols[x+a][y+b]) cols[x+a][y+b]={t:'',ch:''}; cols[x][y]=null; p.push([x,y]); }
   const cells=[]; cols.forEach((c,x)=>c.forEach((t,y)=>t&&cells.push([x,y,t]))); const N=cells.length;
   const place=(t,n,ok=()=>true)=>{ for(let g=0;n>0&&g<400;g++){ const [x,y,q]=f.pick(cells); if(q.t||q.dg||!ok(x,y)) continue; q.t=t; n--; if(t==='r') q.n=1; } };
@@ -39,4 +37,4 @@ export function plan(n){ // difficulty for campaign level n (0-based): climbs ac
   if(n<4) mix=''; else if(r>1&&i>=12&&f()<.65){ const pool=[...new Set(REGIONS.slice(1,r).map(x=>x.mix).join(''))].filter(c=>!mix.includes(c)&&!'dkl'.includes(c)); for(let k=0;k<(i>30?2:1)&&pool.length;k++) mix+=pool.splice(f.int(pool.length),1)[0]; }
   if(r===19){ const all=[...'aehiRscuwpt2'].sort(()=>f()-.5).slice(0,4+(i>25)); mix='d'+all.join('')+(f()<.3?'kl':''); }
   const twin=R.twin?(r===8||f()<.5):r>9&&f()<.12;
-  return {w,d,mix,twin,hollows:n<2?0:1+Math.floor(d/9),creep:!!R.creep&&mix.includes('h')||(r>13&&mix.includes('h')&&f()<.4),dens:.6+.4*Math.min(1,i/35)+g*.35,short:n<5?6:Math.max(2,5-Math.floor(g*2.5)-(big?1:0)),secs:(n<10?28:22-g*7)+(rest?2:0)-(big?1:0)}; }
+  return {w,d,mix,twin,creep:!!R.creep&&mix.includes('h')||(r>13&&mix.includes('h')&&f()<.4),dens:.6+.4*Math.min(1,i/35)+g*.35,short:n<5?6:Math.max(2,5-Math.floor(g*2.5)-(big?1:0)),secs:(n<10?28:22-g*7)+(rest?2:0)-(big?1:0)}; }

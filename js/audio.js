@@ -5,8 +5,8 @@ const MAJ=[0,2,4,5,7,9,11], PENT=[0,2,4,7,9,12,14,16,19,21,24,26,28], hz=m=>440*
 export function setup(c){ ctx=c; master=c.createGain(); master.gain.value=1.25; const k=c.createDynamicsCompressor(); k.threshold.value=-14; k.ratio.value=5; master.connect(k); k.connect(c.destination); sfxG=c.createGain(); sfxG.gain.value=1.3; sfxG.connect(master); mus=c.createGain(); mus.gain.value=.5; mus.connect(master);
   // a small warm room, so nothing sounds bare
   const n=Math.floor(c.sampleRate*1.1),b=c.createBuffer(2,n,c.sampleRate); for(let h=0;h<2;h++){ const x=b.getChannelData(h); let l=0; for(let i=0;i<n;i++){ l+=((Math.random()*2-1)-l)*.32; x[i]=l*(1-i/n)**3.2; } } const v=c.createConvolver(),w=c.createGain(); v.buffer=b; w.gain.value=.34; sfxG.connect(v); mus.connect(v); v.connect(w); w.connect(master); }
-export function unlock(){ if(!ctx){ const A=window.AudioContext||window.webkitAudioContext; if(!A) return; try{ setup(new A); }catch{ return; } } if(ctx.state!=='running') ctx.resume().catch(()=>{}); if(!timer) timer=setInterval(tick,100); }
-export function configure(s){ on={...on,...s}; }
+export function unlock(){ if(!ctx){ const A=window.AudioContext||window.webkitAudioContext; if(!A) return; try{ setup(new A); configure({}); }catch{ return; } } if(ctx.state!=='running') ctx.resume().catch(()=>{}); if(!timer) timer=setInterval(tick,100); }
+export function configure(s){ on={...on,...s}; if(ctx&&!ctx.offline) master.gain.setTargetAtTime(on.sfx||on.music?1.25:0,ctx.currentTime,.03); } // silence cuts off whatever is still ringing
 // r: the place being dug, or null for silence (menus)
 export function region(r){ const was=song?.r; if(r==null){ song=null; if(ctx) mus.gain.setTargetAtTime(0,ctx.currentTime,.15); return; } song={r,root:[60,57,62,64,59,65,62,58,57,55,60,64][r%12],e:.42+(r*5%4)*.02,min:[8,9,10].includes(r%12)}; if(r!==was){ step=0; next=0; } if(ctx) mus.gain.setTargetAtTime(.5,ctx.currentTime,.4); }
 export function hush(h){ if(!ctx) return; if(h) ctx.suspend().catch(()=>{}); else ctx.resume().catch(()=>{}); }
@@ -46,6 +46,7 @@ export const sfx={
     else if(k===1) voice(t,67+up,81+up,.42,.5,1); // whee!
     else { voice(t,72+up,74+up,.13,.42,1); voice(t+.15,76+up,83+up,.32,.5,1); } // yip-pee!
     for(let i=0;i<Math.min(6,n+1);i++) bell([84,88,91,96,100,103][i],t+.26+i*.06,.07); }),
+  thud:go((t,n=1)=>{ for(let i=0;i<Math.min(4,n);i++){ const u=t+i*.045+rand(0,.012),m=[50,55,48,53][i]; wood(m,u,.62,sfxG,.14); hiss(u,.04,.3,700); } }), // loose tiles landing on the ones below
   knock:go(t=>{ for(let i=0;i<3;i++){ tone(210,t+i*.3,.07,.34,{to:150,bend:.04}); hiss(t+i*.3,.02,.16,900); } }), // tap tap tap: let me through
   pop:go(t=>{ tone(210,t,.4,.7,{to:42,bend:.25}); hiss(t,.45,.5,900,{to:180}); for(let i=0;i<6;i++) earth(t+.12+i*.06,.14); }),
   crack:go(t=>{ earth(t,.5); wood(48,t,.4,sfxG,.12); earth(t+.07,.35); }),

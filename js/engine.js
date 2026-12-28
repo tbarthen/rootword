@@ -1,8 +1,9 @@
 // Rootword rules. Pure logic, no DOM: shared by the game, the level builder and the tests.
 //
 // The board is a block of ground: cols[c][r], row 0 at the bottom, null where it has been dug out.
-// Any letters on screen can make a word: they need not touch. Used tiles vanish and never refill, and
-// the worm wriggles through the open cells it can reach (up, down, left, right) to the deepest one.
+// Any letters on screen can make a word: they need not touch. Used tiles vanish and the tiles above drop
+// to fill the gap, so a column is always packed. The worm rides on top of its column, walks along level
+// ground and falls into any drop it comes to; it never climbs. A buried worm holds up the tiles above it.
 // Below row 0 is the treasure; row `height` is the surface.
 
 export const DIGRAPHS = ['qu','th','er','in','st','an','re','ing','ed','ch'];
@@ -76,18 +77,27 @@ const rnd=s=>{ const f=rng(s.seed); const v=f(); s.seed=f.state()>>>0; return v;
 const wordScore=(s,path,word)=>{ let v=0; for(const ch of word) v+=VAL[ch]; return v*word.length; };
 
 const open=(s,c,r)=>c>=0&&c<s.w&&(r===height(s)?!s.trim:r>=0&&r<height(s)&&!s.cols[c][r]);
-// shortest way through open cells to the deepest one in reach; [c,-1] at the end means the treasure
+// where the worm can go from where it stands: along level ground and down every drop on the way. null if nowhere lower
 export function route(s,p){ const from=new Map([[p.c*1e4+p.r,null]]), q=[[p.c,p.r]]; let best=q[0];
-  for(let i=0;i<q.length;i++){ const [c,r]=q[i]; if(r===0&&!s.deep){ best=q[i]; break; } if(r<best[1]) best=q[i];
-    for(const [x,y] of [[0,-1],[-1,0],[1,0],[0,1]]){ const C=c+x,R=r+y,k=C*1e4+R; if(!open(s,C,R)||from.has(k)) continue; from.set(k,[c,r]); q.push([C,R]); } }
-  if(best[1]>=p.r&&!(best[1]===0&&!s.deep)) return null; const out=[]; for(let b=best;b;b=from.get(b[0]*1e4+b[1])) out.unshift(b); if(best[1]===0&&!s.deep) out.push([best[0],-1]); return out; }
+  for(let i=0;i<q.length;i++){ const [c,r]=q[i]; if(r<best[1]) best=q[i]; const ways=r>0&&open(s,c,r-1)?[[c,r-1]]:[[c-1,r],[c+1,r]]; for(const [C,R] of ways){ const k=C*1e4+R; if(!open(s,C,R)||from.has(k)) continue; from.set(k,[c,r]); q.push([C,R]); } }
+  if(best[1]>=p.r) return null; const out=[]; for(let b=best;b;b=from.get(b[0]*1e4+b[1])) out.unshift(b); return out; }
 // the level stretch a worm can pace along: open cells either side of it with ground beneath. [first, last column]
 export function ledge(s,p){ const ok=c=>open(s,c,p.r)&&!open(s,c,p.r-1); let a=p.c,b=p.c; while(ok(a-1)) a--; while(ok(b+1)) b++; return [a,b]; }
-// the tiles that shut a worm in: clear one of them and there is somewhere new to go. [c, r, from c, from r], none above it
-export function walls(s,p){ const from=new Set([p.c+','+p.r]), q=[[p.c,p.r]], out=new Map; for(let i=0;i<q.length;i++){ const [c,r]=q[i]; for(const [x,y] of [[0,-1],[-1,0],[1,0],[0,1]]){ const C=c+x,R=r+y,k=C+','+R; if(open(s,C,R)){ if(!from.has(k)){ from.add(k); q.push([C,R]); } } else if(R<=p.r&&s.cols[C]?.[R]&&!out.has(k)) out.set(k,[C,R,c,r]); } } return [...out.values()]; }
+// the tiles that shut a worm in: clear one and it goes lower, or has further to walk. [c, r, from c, from r]
+export function walls(s,p){ const [a,b]=ledge(s,p),out=[],r=p.r; if(r>0) for(let c=a;c<=b;c++) if(s.cols[c][r-1]) out.push([c,r-1,c,r]); for(const [c,f] of [[a-1,a],[b+1,b]]) if(s.cols[c]?.[r]&&!s.cols[c][r+1]) out.push([c,r,f,r]); return out; }
 // where the worms would go if these tiles were used, without using them
 export function peek(s,path){ const n=clone(s),ev=[]; clearCells(n,path,ev); return ev.filter(e=>e.k==='move'); }
-function settle(s,ev){ s.pips.forEach((p,i)=>{ if(p.done) return; const path=route(s,p); if(!path) return; const e=path.at(-1); const home=e[1]<0; const drop=p.r-Math.max(0,e[1]); [p.c,p.r]=e; if(home) p.done=true; ev&&ev.push({k:'move',pip:i,path,home,drop}); }); }
+// tiles drop into the gaps below them and the worms go as low as they can, until everything is at rest
+function settle(s,ev=[]){ const H=height(s), was=new Map, start=s.pips.map(p=>[[p.c,p.r]]); s.cols.forEach(col=>col.forEach((t,r)=>t&&was.set(t.id,r)));
+  for(let more=true;more;){ more=false;
+    s.cols.forEach((col,c)=>{ const out=[], mine=s.pips.map((p,i)=>[p,i]).filter(([p])=>!p.done&&p.c===c), to=(p,i,r)=>{ while(p.r>r) start[i].push([c,--p.r]); }; let top=-1; col.forEach((t,r)=>{ if(t) top=r; });
+      const held=mine.filter(([p])=>p.r<top), rows=held.map(([p])=>p.r); for(let r=0;r<H;r++){ if(col[r]) out.push(col[r]); else if(rows.includes(r)){ held.forEach(([p,i],k)=>{ if(rows[k]===r) to(p,i,out.length); }); out.push(null); } }
+      for(const [p,i] of mine) if(!held.some(([q])=>q===p)) to(p,i,out.length); while(out.length<H) out.push(null); s.cols[c]=out; });
+    s.pips.forEach((p,i)=>{ if(p.done) return; const path=route(s,p); if(path){ start[i].push(...path.slice(1)); [p.c,p.r]=path.at(-1); more=true; } if(p.r===0&&!s.deep){ p.done=true; start[i].push([p.c,-1]); more=true; } }); }
+  s.pips.forEach((p,i)=>{ const path=start[i]; if(path.length>1) ev.push({k:'move',pip:i,path,home:p.done,drop:path[0][1]-Math.max(0,path.at(-1)[1])}); });
+  s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(t&&was.get(t.id)!==r) ev.push({k:'fall',id:t.id,c,from:was.get(t.id),to:r}); })); return ev; }
+// digs saved before tiles fell: close the gaps
+export function steady(s){ if(!won(s)) settle(s); return s; }
 
 // Removes the given cells plus whatever they set off. Mutates s, returns events.
 function clearCells(s,path,ev,{byWord=true}={}){
@@ -133,15 +143,13 @@ export function boom(s,c,r){ const ev=[{k:'pop',c,r}],o=[]; for(let x=-1;x<2;x++
 
 /* ---------- finding words ---------- */
 const weight=t=>!t?0:t.t==='r'?2+t.n:t.t==='i'||!selectable(t)?3:2;
-// cheapest digging from a set of cells to everywhere (index c+r*w), counting the tiles on the way
-function field(s,starts){ const H=height(s),w=s.w,D=new Int16Array(w*(H+1)).fill(32000),B=[]; const put=(n,d)=>{ if(d<D[n]){ D[n]=d; (B[d]??=[]).push(n); } }; for(const [c,r] of starts) put(c+r*w,r<H?weight(s.cols[c][r]):0);
-  for(let d=0;d<B.length;d++) for(const n of B[d]||[]){ if(D[n]!==d) continue; const c=n%w,r=(n-c)/w; for(const [x,y] of [[0,-1],[-1,0],[1,0],[0,1]]){ const C=c+x,R=r+y; if(C<0||C>=w||R<0||R>H||R===H&&s.trim) continue; put(C+R*w,d+(R===H?0:weight(s.cols[C][R]))); } } return D; }
-const floor=s=>Array.from({length:s.w},(_,c)=>[c,0]);
-export function toDig(s,p){ const D=field(s,[[p.c,p.r]]); let m=32000; for(let c=0;c<s.w;c++) m=Math.min(m,D[c]); return m; }
+// what it takes to get a worm home by way of each column: the tiles in the way, plus the tiles under it once there
+function dist(s,p){ const N=s.cols.map((col,c)=>{ const w=[]; col.forEach((t,r)=>{ if(t&&(c!==p.c||r<p.r)) w.push(weight(t)); }); w.sort((a,b)=>a-b); return w; }), sum=(a,n=a.length)=>{ let v=0; for(let i=0;i<n;i++) v+=a[i]; return v; }, T=[]; T[p.c]=sum(N[p.c]);
+  for(const d of [-1,1]) for(let c=p.c+d,r=p.r,v=0;c>=0&&c<s.w;c+=d){ const n=N[c].length,k=Math.max(0,n-r); T[c]=v+sum(N[c]); v+=sum(N[c],k); r=Math.min(r,n); } return T; }
 // how good a position is (lower is better): ground still to dig, plus goals left
-export function cost(s){ let v=0; const a=active(s); if(a.length){ const D=field(s,floor(s)); for(const p of a) v+=D[p.c+p.r*s.w]*1.5; } v+=(s.need-s.got)*9; if(s.need>s.got) for(const col of s.cols) for(const t of col) if(t&&(t.t==='h'||t.t==='l'||t.t==='i')) v+=.2; return v; }
-// how much each tile helps: 0 is on the best way down, right under the worm
-function worth(s){ const w=s.w,U=floor(s),B=field(s,U),P=new Float32Array(w*height(s)).fill(99); for(const p of active(s)){ const A=field(s,[[p.c,p.r]]),best=B[p.c+p.r*w]; for(let n=0;n<P.length;n++){ const c=n%w,r=(n-c)/w,k=weight(s.cols[c][r]); P[n]=Math.min(P[n],(A[n]+B[n]-k-best)*2.5+A[n]*.35); } }
+export function cost(s){ let v=0; for(const p of active(s)){ const T=dist(s,p); v+=Math.min(...T)*1.5+T.reduce((a,b)=>a+b)/s.w*.15; } v+=(s.need-s.got)*9; if(s.need>s.got) for(const col of s.cols) for(const t of col) if(t&&(t.t==='h'||t.t==='l'||t.t==='i')) v+=.2; return v; }
+// how much each tile helps: 0 is right under the worm, or in the column that is its best way down
+function worth(s){ const w=s.w,P=new Float32Array(w*height(s)).fill(99); for(const p of active(s)){ const T=dist(s,p),best=Math.min(...T); s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t) return; const n=c+r*w; P[n]=Math.min(P[n],c===p.c&&r>p.r?20:(T[c]-best)*.6+Math.abs(c-p.c)*.3+Math.abs(p.r-1-r)*.03); })); }
   s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t) return; const n=c+r*w; if(t.t==='a') P[n]=Math.min(P[n],1); if(t.t==='k') P[n]=Math.min(P[n],3); if(t.t==='p'||t.t==='t') P[n]=Math.min(P[n]*.6,P[n]); if(t.t==='w') P[n]+=5; })); return P; }
 function pool(s,{rows=view(s),loose}={}){ const P=worth(s),by={}; s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t||r<rows[0]||r>rows[1]||!(selectable(t)||loose&&t.t!=='r')) return; (by[t.ch]??=[]).push({c,r,u:t.t==='u',v:P[c+r*s.w]}); })); for(const k in by) by[k].sort((a,b)=>a.v-b.v); return by; }
 const DG=new Set(DIGRAPHS);
