@@ -35,7 +35,8 @@ function show(name,arg){ closeSheet(true); demoStop?.(); demoStop=null; board.fi
 function goBack(){ if(!sheet.hidden){ if(sheet.dataset.lock) return; return closeSheet(); } if(screen==='game'){ if(G&&!G.over) return pause(); return exitGame(); } if(up[screen]) show(up[screen]); }
 addEventListener('popstate',()=>{ if(screen==='home'||screen==='load') return; goBack(); if(screen!=='home') try{ history.pushState({in:1},''); }catch{} });
 let sheetClose=null;
-function openSheet(html,{wide,onClose,lock}={}){ sheet.innerHTML=`<div class="box${wide?' wide':''}" role="dialog" aria-modal="true">${html}</div>${muteBtn()}`; sheet.hidden=false; sheetClose=onClose||null; if(lock) sheet.dataset.lock=1; else delete sheet.dataset.lock; ($('.go',sheet)||$('button:not(.mute)',sheet))?.focus({preventScroll:true}); return sheet; }
+function openSheet(html,{wide,onClose,lock}={}){ sheet.innerHTML=`<div class="box${wide?' wide':''}" role="dialog" aria-modal="true">${html}</div>${muteBtn()}`; sheet.classList.toggle('cover',screen==='game'&&!!G&&!won(G.s)); sheet.hidden=false; sheetClose=onClose||null; // no studying the letters while the clock is stopped
+  if(lock) sheet.dataset.lock=1; else delete sheet.dataset.lock; ($('.go',sheet)||$('button:not(.mute)',sheet))?.focus({preventScroll:true}); return sheet; }
 function closeSheet(silent){ if(sheet.hidden) return; hush(false); howStop?.(); howStop=null; sheet.hidden=true; sheet.innerHTML=''; delete sheet.dataset.lock; const f=sheetClose; sheetClose=null; if(!silent&&f) f(); if(!silent) freshen(); }
 sheet.addEventListener('pointerdown',e=>{ if(e.target===sheet&&!sheet.dataset.lock) closeSheet(); });
 sheet.addEventListener('keydown',e=>{ if(e.key==='Tab'){ const b=[...sheet.querySelectorAll('button,textarea,input')]; if(!b.length) return; const i=b.indexOf(document.activeElement); if(e.shiftKey&&i<=0){ e.preventDefault(); b.at(-1).focus(); } else if(!e.shiftKey&&i===b.length-1){ e.preventDefault(); b[0].focus(); } } });
@@ -107,8 +108,8 @@ function deepKey(s){ s.key=rootWord(s,words,5,rng(s.seed)); s.keyDone=false; ret
 function startDeep(){ const seed=(Math.random()*2**31)|0; const lv={b:deepBuild(rng(seed),0,24),p:[3],deep:1,h:6,t:90}; begin({mode:'deep',sc:DEEP[0],title:'Endless dig',lv,seed,mile:0,earned:0},deepKey(newState(lv,seed))); }
 const kit=C=>['k/_','k/'+C.id,'t/'+C.id,'w/'+C.id,'c/bead','c/'+S().coat]; // the pictures a place cannot do without
 const place=()=>G.mode==='deep'?{list:DEEP,span:DSPAN}:{list:[G.sc],span:0};
-function begin(o,s){ ready(kit(SCENES[o.sc])); const st=s||newState(o.lv,o.seed); G={...o,s:st,path:[],typed:'',over:false,words:[],secs:o.lv.t,max:o.lv.t,on:false,fresh:true,t0:Date.now(),helped:false}; S().st.plays++; persist(); show('game'); }
-function resume(c){ steady(c.s); G={...c,path:[],typed:'',over:false,on:false,t0:Date.now(),lv:c.lv||levels[c.n]}; show('game'); }
+function begin(o,s){ ready(kit(SCENES[o.sc])); const st=s||newState(o.lv,o.seed); G={...o,s:st,path:[],typed:'',over:false,words:[],secs:o.lv.t,max:o.lv.t,fresh:true,t0:Date.now(),helped:false}; S().st.plays++; persist(); show('game'); }
+function resume(c){ steady(c.s); G={...c,path:[],typed:'',over:false,t0:Date.now(),lv:c.lv||levels[c.n]}; show('game'); }
 // a dig counts as under way once a word is spelled or a tool used; until then it simply starts fresh next time
 const saved=()=>{ const c=S().cur; return c&&c.s&&(c.s.used||c.helped)?c:null; };
 function persist(){ if(G&&!G.over){ if(!G.s.used&&!G.helped){ S().cur=null; ST.save(); return; } const {mode,n,sc,title,lv,seed,s,words,day,mile,earned,helped,secs,max}=G; S().cur={mode,n,sc,title,lv:mode==='level'?undefined:lv,seed,s,words:words.slice(-40),day,mile,earned,helped,secs,max}; } ST.save(); }
@@ -137,7 +138,8 @@ function showWord(){ if(!G) return; showKey(); const box=$('#bar'); if(!box) ret
 
 /* ---------- the raven: the clock ---------- */
 const TICK=.1; let beatAt=0;
-setInterval(()=>{ if(!G||screen!=='game'||G.over||!G.on||relaxed()||!sheet.hidden||document.hidden||board.pan||board.busy()) return; G.secs-=TICK; const n=Math.ceil(G.secs); if(n<=10&&n!==beatAt&&n>0){ beatAt=n; AU.sfx.tick(); if(n===10) AU.sfx.squawk(2); } race(); if(G.secs<=0) caught(); },TICK*1000);
+// it runs whenever the letters can be seen, from the moment the board is up; menus stop it, and cover the board
+setInterval(()=>{ if(!G||screen!=='game'||G.over||relaxed()||!sheet.hidden||document.hidden||won(G.s)) return; G.secs=Math.max(0,G.secs-TICK); const n=Math.ceil(G.secs); if(n<=10&&n!==beatAt&&n>0){ beatAt=n; AU.sfx.tick(); if(n===10) AU.sfx.squawk(2); } race(); if(G.secs<=0&&!G.wait&&!board.pan&&!board.busy()) caught(); },TICK*1000);
 function race(){ const r=$('#race'); if(!r||r.hidden||!G) { board.scare=false; return; } const f=Math.max(0,Math.min(1,1-G.secs/G.max)); r.style.setProperty('--f',f); const low=G.secs<=10; r.classList.toggle('low',low); board.scare=low; const n=Math.max(0,Math.ceil(G.secs)), t=n>99?`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`:String(n), e=$('#secs'); if(e.textContent!==t){ e.textContent=t; r.setAttribute('aria-label',`${n} seconds until the raven`); } }
 function addTime(n){ if(relaxed()||!n) return; G.secs+=n; if(G.mode==='deep') G.secs=Math.min(G.secs,DEEPMAX); G.max=Math.max(G.max,G.secs); race(); const r=$('#race'); if(r){ r.classList.remove('back'); void r.offsetWidth; r.classList.add('back'); } }
 function caught(){ G.secs=0; G.over=true; G.path=[]; G.typed=''; board.hint=null; tip(''); showWord(); const g=G; AU.sfx.squawk(3); board.snatch(()=>G===g&&lose()); }
@@ -163,7 +165,7 @@ cv.addEventListener('pointerdown',e=>{ if(!playing()||!e.isPrimary||e.button>0) 
   if(!selectable(t)){ AU.sfx.bad(); return tip({r:t.n>1?'Tough rock! Use letters right beside it, twice.':'Solid rock. Use a letter right beside it to crack it.',h:'Snip the brambles: use a letter right beside them.',l:'Spell with the golden key letter to open every lock.',c:'Use a letter right beside the crate to open it.'}[t.t],2600); }
   start(); const i=G.path.findIndex(p=>p[0]===c[0]&&p[1]===c[1]); if(i>=0){ G.path=G.path.filter((_,k)=>k!==i); AU.sfx.back(); } else if(G.path.length<14){ G.path=[...G.path,c]; AU.sfx.pick(G.path.length-1); } G.typed=''; buzz(6); picked(); });
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-const start=()=>{ G.on=true; board.skipPan(); };
+const start=()=>board.skipPan();
 function picked(){ showWord(); if(coaching()) coachStep(); }
 addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(screen==='game'&&sheet.hidden&&G&&(G.path.length||G.digging)){ DO.clear(); return; } if(screen!=='home'&&screen!=='load') goBack(); else if(!sheet.hidden) goBack(); return; }
   if(!playing()||!sheet.hidden||e.ctrlKey||e.metaKey||e.altKey) return; AU.unlock();

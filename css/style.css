@@ -131,3 +131,4 @@ textarea{width:100%;height:84px;border-radius:10px;border:var(--line);padding:10
 @media(max-width:600px){.sight h2{font-size:19px;padding:2px 14px 2px 5px;bottom:9px}.sight h2 canvas{width:42px;height:42px}}
 @media(max-width:359px){.strip{gap:2px;padding-inline:2px}.strip span{font-size:11px;letter-spacing:-.02em;padding-inline:0}}
 #sheet .pausing .btn{flex:1 1 calc(50% - 5px);padding-inline:8px}#sheet .pausing .go{min-height:58px;white-space:nowrap}#sheet .pausing+.link{justify-self:center}@media(max-width:400px){#sheet .pausing .go{font-size:16px}#sheet .pausing .btn{font-size:15.500px}#sheet .pausing .go{font-size:16px}}
+#sheet.cover{background:radial-gradient(#0000 40%,#000a),url(../art/ui/wood.webp) 0 0/520px,var(--bg);animation:none}
