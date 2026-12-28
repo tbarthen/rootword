@@ -1,6 +1,6 @@
 # Rootword
 
-An original word game, installable as a PWA. Spell words from touching tiles, clear the soil, and bring a seed down to the spring. 1,000 levels in 20 layers, a daily dig, an endless dig, a bonus "root word" in every level, and a 200-plate herbarium. No accounts, ads, tracking or purchases.
+An original word game, installable as a PWA. Tap any letters you can see to spell a word; used letters vanish, and a worm wriggles down the tunnel you dig, to the treasure, before the early bird catches up. 1,000 levels through twelve places (gardens, fossils, reefs, shipwrecks, ocean trenches, the moon), a daily dig, an endless dig, a bonus word in every level and a garden of 200 flowers. The bird can be switched off. No accounts, ads, tracking or purchases.
 
 ## Run it locally
 `npm start`, then open http://localhost:8080 (Node 18+, nothing to install).
@@ -9,7 +9,7 @@ An original word game, installable as a PWA. Spell words from touching tiles, cl
 It is a folder of static files with no build step. Upload the folder to any HTTPS static host (GitHub Pages, Netlify, Cloudflare Pages). It works from a subfolder too. Installing and offline play need HTTPS.
 
 ## Install
-- **Windows, Mac, Android (Chrome or Edge):** the blue install button on the home screen, or the browser's own install option.
+- **Windows, Mac, Android (Chrome or Edge):** the install button on the home screen, or the browser's own install option.
 - **iPad, iPhone:** Safari, Share, Add to Home Screen. **Mac Safari:** File, Add to Dock.
 
 ## Changing it
