@@ -19,9 +19,8 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{ const keys=await cac
 // a picture: from its cache, or fetched and kept
 const pic=async f=>{ const c=await caches.open(PICS), had=await c.match(key(f)); if(had) return had; const r=await fetch(key(f)); if(r.ok) await c.put(key(f),r.clone()); return r; };
 self.addEventListener('fetch',e=>{ const u=new URL(e.request.url); if(e.request.method!=='GET'||u.origin!==location.origin) return; const f=u.pathname.slice(base.length);
+  // the pictures still to be fetched for playing offline. Also drops outdated ones. The page fetches the pictures, a few at a time: a long job in here would keep a new version waiting
+  if(f==='art/missing') return e.respondWith((async()=>{ const c=await caches.open(PICS), want=new Map(Object.keys(ART).map(f=>[new URL(key(f),location).href,key(f)])); for(const q of await c.keys()) if(!want.delete(q.url)) await c.delete(q); return Response.json([...want.values()]); })());
   if(ART[f]) return e.respondWith(pic(f).catch(()=>Response.error()));
   e.respondWith(caches.open(CACHE).then(c=>c.match(e.request.mode==='navigate'?'./':e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request))); });
-// the page asks for this once it is up: fetch every picture for playing offline, four at a time, and drop outdated ones
-let busy; self.addEventListener('message',e=>{ if(e.data==='art') e.waitUntil(busy||=(async()=>{ const c=await caches.open(PICS), want=new Set(Object.keys(ART).map(f=>new URL(key(f),location).href)); for(const r of await c.keys()) if(!want.has(r.url)) await c.delete(r);
-  const todo=Object.keys(ART); await Promise.all([1,2,3,4].map(async()=>{ while(todo.length) await pic(todo.shift()).catch(()=>{}); })); busy=null; })()); });
 `); console.log(v,list.length,'files',Object.keys(art).length,'pictures');
