@@ -1,28 +1,15 @@
 # Where the pictures come from
 
-Every picture in this folder was rendered for Rootword with the scripts in `tools/art`. The scenes, letter tiles, worm, hats, raven, bats, jellyfish, crystals, mushrooms and treasure were modelled for the game. The other models, surfaces and skies are free for any use under CC0 1.0.
+Every picture in this folder was rendered for Rootword with the scripts in `tools/art`. The scenes, letter tiles, worm, hats, raven, small animals, jellyfish, crystals, mushrooms and treasure were modelled for the game. The other models, surfaces and skies are free for any use under CC0 1.0.
 
 ## Smithsonian Open Access (3d.si.edu), CC0
-- Acropora secale
-- Julodis undetermined
-- Blue Crab
-- Acanthaster brevispinus
-- Diplocaulus magnicornis: Skull
-- Corydalus affinis
-- Favia danai
-- Lithodidae
-- Psalidognathus superbus
 - Mammuthus primigenius (Blumbach)
 - Carcharocles megalodon
 - Venus Comb Murex, Venus comb shell
-- Merycoidodon sp: skull
 - Diodon hystrix
 - Phyllopteryx taeniolatus
-- Pycnopodia helianthoides
 - Ritual wine container (fangyi) with masks(taotie), serpents, and birds
 - Triceratops horridus Marsh, 1889
-- Psychopyge elegans Termier & Termier, 1950
-- Coltraneia oufatenensis Morzadec, 2001
 - Tusk
 
 ## Poly Haven (polyhaven.com), CC0

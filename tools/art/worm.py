@@ -3,55 +3,36 @@ from mathutils import noise
 def skin(col,rough=.34):
     m=mat(col,rough,sss=.35,coat=.55); t=m.node_tree; N=t.nodes; L=t.links; b=N['Principled BSDF']; b.inputs['Coat Roughness'].default_value=.18; b.inputs['Subsurface Scale'].default_value=.05
     a=N.new('ShaderNodeVertexColor'); a.layer_name='c'; x=N.new('ShaderNodeMix'); x.data_type='RGBA'; x.blend_type='MULTIPLY'; x.inputs[0].default_value=1; x.inputs[6].default_value=(*col,1); L.new(a.outputs[0],x.inputs[7])
-    nz=N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value=9; nz.inputs['Detail'].default_value=6; r=N.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].color=(.62,.5,.5,1); r.color_ramp.elements[0].position=.3; r.color_ramp.elements[1].color=(1.15,1.1,1.05,1); r.color_ramp.elements[1].position=.7; L.new(nz.outputs[0],r.inputs[0]); y=N.new('ShaderNodeMix'); y.data_type='RGBA'; y.blend_type='MULTIPLY'; y.inputs[0].default_value=.75; L.new(x.outputs[2],y.inputs[6]); L.new(r.outputs[0],y.inputs[7]); 
-    v=N.new('ShaderNodeTexVoronoi'); v.inputs['Scale'].default_value=70; bp=N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.16; bp.inputs['Distance'].default_value=.01; L.new(v.outputs[0],bp.inputs['Height']); L.new(bp.outputs[0],b.inputs['Normal']); geo=N.new('ShaderNodeNewGeometry'); w=N.new('ShaderNodeMix'); w.data_type='RGBA'; L.new(geo.outputs['Backfacing'],w.inputs[0]); L.new(y.outputs[2],w.inputs[6]); w.inputs[7].default_value=(.10,.008,.008,1); L.new(w.outputs[2],b.inputs['Base Color']); return m
+    nz=N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value=9; nz.inputs['Detail'].default_value=6; r=N.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].color=(.80,.70,.68,1); r.color_ramp.elements[0].position=.3; r.color_ramp.elements[1].color=(1.15,1.1,1.05,1); r.color_ramp.elements[1].position=.7; L.new(nz.outputs[0],r.inputs[0]); y=N.new('ShaderNodeMix'); y.data_type='RGBA'; y.blend_type='MULTIPLY'; y.inputs[0].default_value=.75; L.new(x.outputs[2],y.inputs[6]); L.new(r.outputs[0],y.inputs[7]); 
+    v=N.new('ShaderNodeTexVoronoi'); v.inputs['Scale'].default_value=16; bp=N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.10; bp.inputs['Distance'].default_value=.01; L.new(v.outputs[0],bp.inputs['Height']); L.new(bp.outputs[0],b.inputs['Normal']); geo=N.new('ShaderNodeNewGeometry'); w=N.new('ShaderNodeMix'); w.data_type='RGBA'; L.new(geo.outputs['Backfacing'],w.inputs[0]); L.new(y.outputs[2],w.inputs[6]); w.inputs[7].default_value=(.10,.008,.008,1); L.new(w.outputs[2],b.inputs['Base Color']); return m
 def ico(sub=6):
     bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=sub,radius=1); me=bpy.data.meshes.new('i'); bm.to_mesh(me); bm.free(); return me
 def setc(me,c): a=me.color_attributes.new('c','FLOAT_COLOR','POINT'); a.data.foreach_set('color',np.concatenate([c,np.ones((len(c),1))],1).ravel().astype(np.float32))
 def G(d,w): return np.exp(-(d/w)**2)
-def head(col,face='calm',belly=(1.45,1.5,1.4)):
-    """a young burrowing wyrm: tapering snout, side-set golden eyes, ringed neck. looks towards -Y"""
-    import random as rd
-    e0=bpy.data.objects.new('head',None); bpy.context.scene.collection.objects.link(e0)
-    me=ico(8); n=len(me.vertices); v=np.zeros(n*3); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); x,y,z=v.T
-    t=(1-y)/2                                  # 0 neck .. 1 snout
-    wx=np.interp(t,[0,.3,.55,.72,.88,1],[.185,.185,.190,.160,.125,.10]); wz=np.interp(t,[0,.3,.55,.72,.88,1],[.185,.178,.165,.128,.100,.085])
-    Y=-.33*np.sign(t-.38)*np.abs((t-.38)/.62)**1.0*np.where(t>.38,1,.62/.38*.55)
-    s=np.sqrt(np.clip(1-y*y,1e-9,1)); fat=np.clip(s*1.0,0,1)**.72; cx=x/s; cz=z/s; X=cx*fat*wx; Z=cz*fat*wz; c=np.ones((n,3))
-    drop=-.05*np.clip(t-.5,0,1); Z=Z+drop
-    ax=np.abs(cx); front=np.clip((t-.42)/.1,0,1)
-    # brow ridges, bridge of the nose, nostrils
-    Z+=.020*np.exp(-(((np.abs(X)-.105)/.035)**2+((Y+.085)/.09)**2))*(cz>0); Z-=.010*np.exp(-((X/.03)**2+((Y+.13)/.08)**2))*(cz>0)
-    no=np.exp(-(((np.abs(X)-.045)/.011)**2+((Y+.315)/.010)**2+((Z-.0)/.02)**2)); Y+=no*.03; c*=(1-.8*no)[:,None]
-    # neck rings
-    for k in range(4): yy=.055+k*.042; g=G(Y-yy,.0085); q=1-.075*g; X*=q; Z*=q; c*=(1-.35*g)[:,None]
-    # mouth: a long quiet line running back under the eye
-    zm=np.interp(Y,[-.40,-.33,-.2,-.09,-.02],[-.062,-.060,-.052,-.036,-.012]); d=Z-zm; on=np.clip((-.0-Y)/.03,0,1)*(np.abs(cz)<.95)
-    op={'calm':0,'blink':0,'happy':13,'wow':25}[face]
-    gr=G(d,.0065)*on; X*=(1-.09*gr); Z+=0; c*=(1-.75*gr)[:,None]; lip=(G(d-.016,.011)+G(d+.017,.012))*on; X*=(1+.03*lip); 
-    # belly and muzzle are paler, back is darker and freckled
-    lt=np.clip((-.02-Z)/.06,0,1); c=c*(1-lt[:,None])+c*np.array(belly)*lt[:,None]; c*=(1-.42*np.clip((Z-.03)/.1,0,1))[:,None]
-    if op:
-        low=(d<0)&(Y<.0); a=np.radians(op)*np.clip(-Y/.05,0,1); hy,hz=.0,-.014; yy=Y-hy; zz=Z-hz; ca,sa=np.cos(a),np.sin(a); Y2=hy+yy*ca-zz*sa*0; Z2=hz+zz*ca+yy*sa; Y=np.where(low,Y2,Y); Z=np.where(low,Z2,Z)
-        ins=(np.abs(d)<.017)&(Y<.0); X=np.where(ins,X*.62,X); Y=np.where(ins,Y*.72,Y); c=np.where(ins[:,None],np.array([.30,.03,.03]),c)
-    p=np.stack([X,Y,Z],1); me.vertices.foreach_set('co',p.ravel()); setc(me,c); me.update(); H=add(me,skin(col)); H.parent=e0
-    if op:
-        T=ico(4); o=add(T,mat((.72,.13,.13),.25,sss=.3,coat=.7),(0,-.16,-.075-op*.0016),(op*.75,0,0),(.055,.13,.014)); o.parent=e0
-    for sd in(-1,1):
-        ex,ey,ez=sd*.128,-.085,.062; R0=.060
-        e=ico(6); n=len(e.vertices); q=np.zeros(n*3); e.vertices.foreach_get('co',q); q=q.reshape(-1,3); g=np.array([sd*.62,-.80,.12]); g/=np.linalg.norm(g); up=np.array([0,0,1.]); u=up-g*(up@g); u/=np.linalg.norm(u); w=np.cross(g,u); A=np.degrees(np.arccos(np.clip(q@g,-1,1))); pu=np.sqrt((np.degrees(q@w)/(20 if face!='wow' else 15))**2+(np.degrees(q@u)/(29 if face!='wow' else 22))**2)
-        th=np.arctan2(q@u,q@w); fib=.72+.28*np.sin(th*41+3*np.sin(th*7)); ir=np.clip((66-A)/3,0,1); pp=np.clip((1-pu)/.08,0,1)*(q@g>0); I=np.stack([1.0*fib,.56*fib,.07*fib],1)*(.45+.85*np.clip((A-10)/40,0,1))[:,None]; cc=np.tile([.10,.05,.03],(n,1)); cc=cc*(1-ir[:,None])+I*ir[:,None]; cc*=(1-.8*G(A-66,5))[:,None]; cc=cc*(1-pp[:,None])+np.array([.003,.002,.002])*pp[:,None]; setc(e,cc)
-        m=mat((1,1,1),.1,coat=1); L=m.node_tree; a=L.nodes.new('ShaderNodeVertexColor'); a.layer_name='c'; L.links.new(a.outputs[0],L.nodes['Principled BSDF'].inputs['Base Color']); L.nodes['Principled BSDF'].inputs['Coat Roughness'].default_value=.02; o=add(e,m,(ex,ey,ez),scale=R0); o.parent=e0
-        uo,lo={'calm':(36,40),'blink':(-4,4),'happy':(16,14),'wow':(50,46)}[face]
-        for top in(1,0):      # lids are shells of the eyeball, cut by a tilted plane
-            l=ico(6); bm=bmesh.new(); bm.from_mesh(l); ang=R(uo if top else lo); no=u*math.cos(ang)-g*math.sin(ang) if top else -u*math.cos(ang)-g*math.sin(ang); bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=(0,0,0),plane_no=no,clear_inner=True); bm.to_mesh(l); bm.free(); n=len(l.vertices); setc(l,np.tile([.86,.82,.80] if top else [.95,.92,.9],(n,1))); o=add(l,skin(col),(ex,ey,ez),scale=R0*1.10); o.parent=e0; k=o.modifiers.new('s','SOLIDIFY'); k.thickness=.13; k.offset=1; k=o.modifiers.new('b','SUBSURF'); k.render_levels=0
+def head(col,face='calm',belly=(1.35,1.4,1.35)):
+    """a cheerful storybook worm: round head, big warm eyes, rosy cheeks. looks towards -Y"""
+    from friends import eye,lid,smile,grin,blush,ball,tube,on,vcol
+    e0=bpy.data.objects.new('head',None); bpy.context.scene.collection.objects.link(e0); c=(0,0,0); r=(.212,.200,.205)
+    me=ico(7); n=len(me.vertices); v=np.zeros(n*3); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); x,y,z=v.T; k=np.ones((n,3))
+    ck=1+.05*np.exp(-((z+.30)/.35)**2)*np.clip(-y+.3,0,1); p=v*np.array(r)*ck[:,None]; mz=np.exp(-((x/.62)**2+((z+.42)/.38)**2))*np.clip(-y,0,1); pass
+    for q in(-.80,-.64): g=G(z-q-.10*y,.022); p*=(1-.022*g)[:,None]; k*=(1-.22*g)[:,None]
+    lt=np.clip((-.15-z)/.5,0,1)[:,None]*np.clip(-y+.2,0,1)[:,None]; k=k*(1-lt)+k*np.array(belly)*lt; me.vertices.foreach_set('co',p.ravel()); setc(me,k); me.update(); add(me,skin(col)).parent=e0
+    R2=tuple(q*1.035 for q in r); ck=(min(1,col[0]*1.3+.18),col[1]*.55+.04,col[2]*.6+.06)
+    for s in(-1,1):
+        blush(c,R2,s*52,-16,.058,e0,ck)
+        if face=='blink': tube([on(c,R2,s*23+13*t,9+10*(1-t*t),1.0) for t in [i/6 for i in range(-6,7)]],.0085,.0085,mat((.07,.025,.02),.5),e0)
+        else: eye(on(c,r,s*23,14,.86),.079 if face!='wow' else .086,(s*.05,-1,.02),pupil=30 if face!='wow' else 25,ring=(44 if face!='wow' else 40),iris=(.13,.05,.018),white=(.93,.91,.87),parent=e0); L=(on(c,r,s*23,14,.86),.079 if face!='wow' else .086); lid(*L,skin(col),(s*.05,-1,.02),{'calm':56,'happy':54,'wow':66}[face],1,e0); lid(*L,skin(col),(s*.05,-1,.02),{'calm':64,'happy':52,'wow':66}[face],0,e0)
+        up={'calm':0,'happy':.010,'wow':.028,'blink':0}[face]; a=on(c,r,s*13,40,1.06); b=on(c,r,s*33,37,1.06); m_=((a[0]+b[0])/2,(a[1]+b[1])/2-.006,(a[2]+b[2])/2+.016)
+    if face=='happy': grin(c,R2,27,-16,27,parent=e0,k=1.022)
+    elif face=='wow': grin(c,R2,11,-21,20,parent=e0,k=1.022)
+    else: smile(c,R2,27,-26,13,.0085,parent=e0)
     return e0
 def bead(col):
     me=ico(6); n=len(me.vertices); v=np.zeros(n*3); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); setc(me,(1+.3*np.clip(-v[:,2],0,1))[:,None]*np.ones((n,3))); add(me,skin(col))
 def wlight(): light('POINT',(-1.1,-1.5,1.7),105,(1,.88,.72),.32); light('POINT',(1.3,.8,.9),60,(.55,.76,1),.3); light('AREA',(.4,-2.4,-.5),11,(1,.85,.75),2); world((.5,.5,.6),.55)
 from sprites import lathe,smoothp,ramp_mat,tint,root_curve
 FACES=['calm','happy','wow','blink']
-SKIN=[(.70,.27,.19),(.33,.18,.42),(.20,.34,.14),(.52,.27,.09),(.62,.42,.20),(.13,.33,.40),(.50,.13,.07),(.16,.17,.42),(.55,.19,.30),(.66,.38,.06)]
+SKIN=[(.86,.36,.27),(.33,.18,.42),(.20,.34,.14),(.52,.27,.09),(.62,.42,.20),(.13,.33,.40),(.50,.13,.07),(.16,.17,.42),(.55,.19,.30),(.66,.38,.06)]
 def hat(k):
     e=bpy.data.objects.new('hat',None); bpy.context.scene.collection.objects.link(e); old=set(bpy.data.objects)
     brass=lambda:mat((.75,.45,.14),.28,1); gold=lambda:mat((.95,.62,.18),.18,1); steel=lambda:tex_mat('metal_plate_02' if os.path.exists('tx/metal_plate_02_d.jpg') else 'metal_plate',3,tint=(1.1,1.1,1.15))
@@ -64,8 +45,8 @@ def hat(k):
             m=tex_mat('velour_velvet' if os.path.exists('tx/velour_velvet_d.jpg') else 'denim_fabric',5,tint=tuple(x*2.6 for x in c)); s_=math.sin(R(a)); pts=[(s_*.05,.02,.03),(s_*.15,-.0,.13),(s_*.24+(.02 if a==0 else 0),-.03 if a else -.12,.16 if a else .22),(s_*.31,-.06 if a else -.21,.07 if a else .13)]; root_curve(pts,.125,.018,m); bpy.ops.mesh.primitive_uv_sphere_add(radius=.026,location=pts[-1]); bpy.context.object.data.materials.append(gold())
         lathe([(.163,-.01),(.176,.0),(.178,.022),(.163,.034)],lea((.5,.4,.3)))
     if k==2:   # scholar's spectacles
-        for s_ in(-1,1): bpy.ops.mesh.primitive_torus_add(major_radius=.063,minor_radius=.0065,major_segments=64,location=(s_*.150,-.140,-.075),rotation=(R(76),0,R(s_*38))); bpy.context.object.data.materials.append(brass()); root_curve([(s_*.21,-.10,-.07),(s_*.21,.0,-.06),(s_*.19,.09,-.06)],.005,.005,brass()); bpy.ops.mesh.primitive_uv_sphere_add(radius=.061,location=(s_*.150,-.140,-.075),rotation=(R(76),0,R(s_*38))); o=bpy.context.object; o.scale=(1,1,.05); o.data.materials.append(mat((.95,1,1),.02,trans=1,ior=1.05,alpha=.12))
-        root_curve([(-.09,-.175,-.07),(0,-.185,-.052),(.09,-.175,-.07)],.006,.006,brass())
+        for s_ in(-1,1): bpy.ops.mesh.primitive_torus_add(major_radius=.074,minor_radius=.0065,major_segments=64,location=(s_*.078,-.262,-.078),rotation=(R(84),0,R(s_*14))); bpy.context.object.data.materials.append(brass()); root_curve([(s_*.150,-.245,-.07),(s_*.205,-.12,-.06),(s_*.205,.0,-.05)],.005,.005,brass()); bpy.ops.mesh.primitive_uv_sphere_add(radius=.072,location=(s_*.078,-.262,-.078),rotation=(R(84),0,R(s_*14))); o=bpy.context.object; o.scale=(1,1,.05); o.data.materials.append(mat((.95,1,1),.02,trans=1,ior=1.05,alpha=.12))
+        root_curve([(-.012,-.27,-.066),(0,-.275,-.060),(.012,-.27,-.066)],.006,.006,brass())
     if k==3:   # ranger's hat with a pheasant feather
         F=tex_mat('fabric_leather_01',5,tint=(.42,.36,.22)); lathe(smoothp([(.145,0),(.148,.06),(.135,.125),(.09,.15),(0,.138)]),F,rib=lambda a,t:1+.05*math.cos(a*2)*t); o=lathe([(.14,.004),(.20,.0),(.265,.006),(.275,.012),(.262,.014),(.20,.008),(.14,.012)],F)
         for v in o.data.vertices: r_=math.hypot(v.co.x,v.co.y); v.co.z+=.9*max(0,abs(v.co.x)-.16)**1.3-.25*max(0,abs(v.co.y)-.17)
@@ -111,4 +92,4 @@ if __name__=='__main__':
         if only and f'{k}{f}' not in only: continue
         reset(int(os.environ.get('SPP',72)),2)
         if f=='bead': light('AREA',(-5,-6,8),680,(1,.9,.78),4); light('AREA',(6,3,4),420,(.6,.78,1),3); world((.5,.5,.6),.4); cam(ortho=2.1); bead(SKIN[k]); render(f'out/w/{k}bead.png',128); continue
-        wlight(); cam((0,-5,.45),(0,0,.13),ortho=.96); e=head(SKIN[k],f); h=hat(k); h.parent=e; e.rotation_euler=(R(6),0,R(38)); render(f'out/w/{k}{f}.png',int(320*float(os.environ.get('K',1)))); print('OK',k,f,flush=True)
+        wlight(); cam((0,-5,.45),(0,0,.13),ortho=.96); e=head(SKIN[k],f); h=hat(k); h.parent=e; e.rotation_euler=(R(4),0,R(24)); render(f'out/w/{k}{f}.png',int(320*float(os.environ.get('K',1)))); print('OK',k,f,flush=True)

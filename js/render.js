@@ -39,9 +39,9 @@ export function drawTile(g,z,t,pal,sel,v=0){ const T=t.t,L=(t.ch||'').toUpperCas
   if(T==='t'){ g.beginPath(); g.moveTo(z*.68,z*.68); g.lineTo(z*.92,z*.68); g.lineTo(z*.8,z*.91); g.closePath(); g.fillStyle=GILT; g.lineWidth=z*.03; g.strokeStyle='#170b05'; g.lineJoin='round'; g.stroke(); g.fill(); } }
 
 /* ---------- the worm ---------- */
-const REST=[[.03,-.17],[.05,.0],[.02,.13],[-.09,.22],[-.23,.26],[-.27,.35],[-.12,.40],[.07,.39],[.22,.34],[.33,.24],[.39,.1]]; // sitting pose, head first, in cells from the centre
+const REST=[[.03,-.17],[.04,.0],[.01,.12],[-.07,.21],[-.17,.27],[-.17,.32],[-.06,.34],[.07,.34],[.19,.33],[.29,.30],[.37,.25]]; // sitting pose, head first, in cells from the centre
 // pts: body points on screen, head first. The body is one lit ball stamped along the path, the head a picture
-export function drawWorm(g,pts,z,o={}){ const k=o.coat||0,n=pts.length,t=o.t||0,bead=art('c/bead'),im=art('c/'+k); const rad=u=>z*(.158-.03*Math.min(1,u*3)-.085*Math.max(0,(u-.55)/.45)**1.5);
+export function drawWorm(g,pts,z,o={}){ const k=o.coat||0,n=pts.length,t=o.t||0,bead=art('c/bead'),im=art('c/'+k); const rad=u=>z*(.168-.018*Math.min(1,u*3)-.05*Math.max(0,(u-.55)/.45)**1.8);
   const P=[]; for(let i=0;i<n-1;i++){ const a=pts[Math.max(0,i-1)],b=pts[i],c=pts[i+1],e=pts[Math.min(n-1,i+2)],m=6; for(let j=0;j<m;j++){ const u=j/m,q=(w)=>.5*((2*b[w])+(-a[w]+c[w])*u+(2*a[w]-5*b[w]+4*c[w]-e[w])*u*u+(-a[w]+3*b[w]-3*c[w]+e[w])*u*u*u); P.push([q(0),q(1),(i+u)/(n-1)]); } } P.push([...pts[n-1],1]);
   if(bead){ const q=bead.height; let last=null; for(let i=P.length-1;i>0;i--){ const [x,y,u]=P[i],r=rad(u)*(1+.045*Math.sin(i*1.9)); if(last&&Math.hypot(x-last[0],y-last[1])<r*.3) continue; last=P[i]; g.drawImage(bead,k*q,0,q,q,x-r*1.05,y-r*1.05,r*2.1,r*2.1); } }
   else { g.strokeStyle=COATS[k].c; g.lineCap=g.lineJoin='round'; g.lineWidth=z*.26; g.beginPath(); P.forEach(p=>g.lineTo(p[0],p[1])); g.stroke(); }
@@ -56,12 +56,12 @@ const flap=n=>[0,1,2,1][(Math.floor(n)%4+4)%4]; // the clock can start below zer
 export function drawBird(g,x,y,u,t,o={}){ const im=art('s/raven'+flap(o.still?0:t*11)); if(!im) return; const s=u*3.5; g.save(); g.translate(x,y+Math.sin(t*17)*u*.06); if(o.flip) g.scale(-1,1); g.drawImage(im,-s/2,-s/2,s,s); g.restore(); }
 
 /* ---------- creatures ---------- */
-const SIZE={beetle:.85,longhorn:1.2,dobson:1.2,rat:1.5,fish1:1.5,fish2:1.4,fish3:1.6,puffer:1.1,seadragon:1.6,jelly1:1.6,jelly2:1.9,jelly3:1.8,shark:3.2,ray:2.7,whale:5,bat:1.7}, LEFT=new Set(['shark']);
+const SIZE={ladybug:.95,snail:1.15,bee:1.05,butterfly:1.15,butterfly2:1.15,mouse:1.35,crab:1.3,turtle:2.1,fish1:1.5,fish2:1.4,fish3:1.6,puffer:1.1,seadragon:1.6,jelly1:1.6,jelly2:1.9,jelly3:1.8,ray:2.7,whale:5,bat:1.7}, LEFT=new Set;
 function creature(g,k,x,y,z,t,dir){ const s=z*SIZE[k],f=LEFT.has(k)?-dir:dir; if(k==='bat'){ thing(g,'bat'+flap(t*10),x,y+Math.sin(t*9)*z*.08,s); return; }
   const im=art('s/'+k); if(!im) return; const q=s/Math.max(im.width,im.height),w=im.width*q,h=im.height*q; g.save(); g.translate(x,y);
   if(k.startsWith('jelly')){ const p=Math.sin(t*2.2); g.globalAlpha*=.92; g.translate(0,-p*z*.12); g.rotate(Math.sin(t*.7)*.12); g.scale(1+p*.07,1-p*.09); g.drawImage(im,-w/2,-h/2,w,h); }
   else if(/fish|shark|whale|ray|puffer|seadragon/.test(k)){ if(f<0) g.scale(-1,1); const n=14,amp=h*(k==='whale'||k==='ray'?.09:.13),sw=im.width/n; for(let i=0;i<n;i++){ const tail=LEFT.has(k)?i/n:1-i/n; g.drawImage(im,i*sw,0,Math.min(sw+1.5,im.width-i*sw),im.height,-w/2+i*w/n,-h/2+Math.sin(t*(k==='whale'?2:5)+tail*2.6)*amp*tail**1.4,w/n+1,h); } }
-  else { if(f<0) g.scale(-1,1); g.rotate(k==='rat'?Math.sin(t*9)*.03:Math.sin(t*3)*.12+.5); g.drawImage(im,-w/2,-h/2,w,h); } g.restore(); }
+  else { const fly=k.startsWith('butterfly'),bz=k==='bee'; if(fly){ g.translate(0,Math.sin(t*2.6)*z*.12); g.rotate(Math.sin(t*1.7)*.16); g.scale(.62+.38*Math.cos(t*7),1); } else if(bz){ g.translate(Math.sin(t*2)*z*.06,Math.sin(t*3.7)*z*.12); g.rotate(Math.sin(t*2.3)*.09); } else if(k==='turtle'){ g.translate(0,Math.sin(t*1.5)*z*.1); g.rotate(Math.sin(t*1.5+1)*.07); } else { const b=Math.abs(Math.sin(t*(k==='snail'?1.6:4))); g.translate(0,-b*z*.04); g.scale(1+b*.03,1-b*.03); } if(f<0&&!fly) g.scale(-1,1); g.drawImage(im,-w/2,-h/2,w,h); } g.restore(); }
 
 /* ---------- the board ---------- */
 const CH=360, wormN=REST.length, AIR={mote:['#ffe2a0',-5],spore:['#a8f0dc',-8],snow:['#ffffff',26],ember:['#ff8a3a',-30],glint:['#d9d0ff',-3],bubble:['#d8f6ff',-24]};

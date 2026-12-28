@@ -107,3 +107,14 @@ textarea{width:100%;height:84px;border-radius:10px;border:var(--line);padding:10
 .wrap>p,.wrap>h3,.stack>p,.stack>h3{color:#f3dfb4;text-shadow:0 1px 2px #000}#sheet p{color:inherit;text-shadow:none}#sheet .count,#sheet .fine{color:var(--dim)}
 .page .facts div{background:var(--paper) 0 0/420px #ecd8b0;color:var(--ink);box-shadow:var(--edge),inset 0 0 14px #8a5a2455}
 @media(max-height:500px){#sheet .facts div{padding:3px 6px}#sheet .facts b{font-size:18px}#sheet .stars3 svg{width:38px;height:38px}#sheet .box{padding:16px 24px 16px;gap:5px}#sheet .box>.btn.go{position:sticky;bottom:0;z-index:1}}
+/* a dialog leaves the top right corner of the screen to the sound button */
+#sheet{padding-top:calc(74px + var(--sat))}#sheet>.mute{position:absolute;top:calc(9px + var(--sat));right:calc(14px + var(--sar))}
+@media(max-height:700px){#sheet .box{padding:20px 20px 18px;gap:8px}#sheet .box .facts{grid-template-columns:repeat(auto-fit,minmax(66px,1fr))}#sheet .facts div{padding:5px 3px}#sheet .facts b{font-size:19px}#sheet .stars3 svg{width:46px;height:46px}#hero{width:84px;height:84px}#sheet h2{font-size:24px}#sheet .btn{min-height:44px}#sheet .box>.btn.go{position:sticky;bottom:0;z-index:1}}
+@media(max-height:500px) and (min-aspect-ratio:1/1){#sheet{padding:calc(14px + var(--sat)) calc(72px + var(--sar)) calc(14px + var(--sab)) calc(72px + var(--sal))}}
+@media(max-width:400px){.bar{gap:7px;padding-inline:10px}.bar h1{font-size:23px}#home .top{gap:6px}#home .top>div{gap:6px}}
+@media(max-width:430px){#garden .bar h1{font-size:20px}#garden .bar .btn{padding:4px 9px;font-size:15px}#garden .bar .pill{padding:0 9px;font-size:15px}}
+@media(max-width:430px) and (max-aspect-ratio:1/1){#home .top>div:first-child .pill+.pill{display:none}}
+@media(max-width:350px){#home .top .icon{width:44px;height:44px}#home .top .pill{padding:0 9px 0 6px;font-size:15px}}
+@media(max-height:700px){#sheet .acts{gap:8px}#sheet .acts .btn{flex:1 1 100px}#sheet p{line-height:1.3}}
+@media(max-height:500px){#sheet .count{display:none}#sheet .box{padding-block:15px}#sheet .btn{min-height:42px;padding-block:5px}}
+@media(max-height:500px) and (min-aspect-ratio:1/1){#sheet .stars3~.acts{flex-wrap:nowrap}#sheet .stars3~.acts .btn{flex:1 1 0!important;padding-inline:8px}#sheet .stars3~.acts .go{flex-grow:2!important}}
