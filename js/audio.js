@@ -17,6 +17,9 @@ const wood=(m,t,g=.3,out=sfxG,d=.34)=>{ tone(hz(m),t,d,g,{out}); tone(hz(m)*3.98
 const bell=(m,t,g=.14,out=sfxG,d=.9)=>{ tone(hz(m),t,d,g,{out}); tone(hz(m)*2.76,t,d*.3,g*.22,{out}); tone(hz(m)*2,t,d*.6,g*.18,{out}); }; // a music-box tine
 const drop=(m,t,g=.4)=>tone(hz(m)*.62,t,.11,g,{to:hz(m),bend:.045,att:.003}); // a drop of water
 const earth=(t,g=.3)=>{ for(let i=0;i<4;i++) hiss(t+i*.022+rand(0,.012),.05,g*rand(.5,1),rand(500,1300),{q:1.1}); tone(rand(110,140),t,.09,g*.8,{to:62}); }; // soil giving way
+// the worm's voice: a small round "oo" or "ee" that slides from one pitch to another
+const voice=(t,a,b,d,g,ee=0)=>{ const o=ctx.createOscillator(),w=ctx.createOscillator(),wg=ctx.createGain(),out=ctx.createGain(); o.type='sawtooth'; o.frequency.setValueAtTime(hz(a),t); o.frequency.exponentialRampToValueAtTime(hz(b),t+d*.6); w.frequency.value=7; wg.gain.value=hz(b)*.018; w.connect(wg); wg.connect(o.frequency); out.gain.setValueAtTime(0,t); out.gain.linearRampToValueAtTime(g,t+.03); out.gain.setValueAtTime(g,t+d*.65); out.gain.linearRampToValueAtTime(0,t+d);
+  for(const [f0,f1,q,k] of ee?[[420,360,5,1],[2100,2500,8,.42]]:[[330,430,5,1.1],[820,1050,6,.5]]){ const f=ctx.createBiquadFilter(),v=ctx.createGain(); f.type='bandpass'; f.Q.value=q; f.frequency.setValueAtTime(f0,t); f.frequency.linearRampToValueAtTime(f1,t+d); v.gain.value=k*2.2; o.connect(f); f.connect(v); v.connect(out); } out.connect(sfxG); for(const x of [o,w]){ x.start(t); x.stop(t+d+.05); } tone(hz(a),t,d*.8,g*.35,{to:hz(b),bend:d*.6,att:.03}); };
 const hum=(t,notes,g=.16)=>notes.forEach(([m,u,d])=>{ tone(hz(m)*.95,t+u,d,g,{to:hz(m),bend:.05,att:.025,vib:6,dep:.008}); tone(hz(m)*2,t+u,d*.8,g*.16,{att:.03}); }); // the worm, humming
 /* music: slow broken chords on wood and a few bell notes, with long rests; the notes are chosen as it goes */
 const CHORDS=[[0,4,2,5],[0,2,3,4],[0,5,3,4],[0,3,1,4]], MIN=[0,2,3,5,7,8,10];
@@ -27,7 +30,7 @@ export function beat(){ const {r,root,e,min}=song, i=step%128, k=i%8, bar=i>>3, 
   if(bar%4!==3&&(k===2||k===4||k===7)&&x>.5) bell(n(c+[4,7,9,2][Math.floor(x*40)%4])+12,t,.045,mus,1.6);
   next+=e*(k%2?.96:1.04); step++; }
 const go=f=>(...a)=>{ if(ctx&&(ctx.state==='running'||ctx.offline)&&on.sfx) f(ctx.currentTime,...a); };
-let last=-1;
+let last=-1, cheer=0;
 export const sfx={
   tap:go(t=>{ drop(72,t,.62); hiss(t,.014,.12,1800,{q:1}); }),
   pick:go((t,i=0)=>{ const m=67+PENT[Math.min(i,12)]; drop(m,t,.5); wood(m,t+.012,.24); }), // a drop that climbs with every letter
@@ -37,6 +40,13 @@ export const sfx={
   word:go((t,n=3)=>{ for(let i=0;i<Math.min(n,6);i++) earth(t+i*.055,.24); const c=[72,76,79,84,88,91]; for(let i=0;i<Math.min(6,n-1);i++) bell(c[i],t+.05+i*.06,.15); const u=t+.16+n*.05; if(n===4) hum(u,[[76,0,.1],[79,.11,.2]]); if(n===5) hum(u,[[72,0,.1],[76,.1,.1],[84,.2,.3]],.18); if(n>=6){ hum(u,[[72,0,.09],[76,.09,.09],[79,.18,.09],[84,.27,.4]],.2); [96,100,103,108].forEach((m,i)=>bell(m,u+.3+i*.05,.05)); } if(n>=7) [60,64,67,72].forEach(m=>tone(hz(m),u+.27,.9,.09,{type:'triangle',att:.03})); }),
   slide:go((t,big=1)=>{ const d=Math.min(.5,.14+big*.05); hiss(t+.1,d+.1,.2,700,{to:320,q:.9,att:.05}); tone(620,t+.12,d,.12,{to:Math.max(210,560-big*60),bend:d,att:.04}); }), // slithering down the tunnel
   land:go((t,v=5)=>{ if(t-last<.08) return; last=t; const g=Math.min(.8,.34+v*.03); tone(180,t,.13,g,{to:82,bend:.08}); hiss(t,.06,g*.35,600); if(v>13) hum(t+.14,[[79,0,.07],[76,.09,.1]],.12); }),
+  // lower at last: the deeper the drop, the bigger the cheer
+  happy:go((t,n=1)=>{ t+=.05; if(n<1) return voice(t,64,69,.17,.3); const k=cheer++%3, up=Math.min(5,n-1);
+    if(n>=4||k===0){ voice(t,64+up,71+up,.2,.5); voice(t+.22,69+up,78+up,.36+Math.min(.25,n*.03),.55); } // woo-hoo!
+    else if(k===1) voice(t,67+up,81+up,.42,.5,1); // whee!
+    else { voice(t,72+up,74+up,.13,.42,1); voice(t+.15,76+up,83+up,.32,.5,1); } // yip-pee!
+    for(let i=0;i<Math.min(6,n+1);i++) bell([84,88,91,96,100,103][i],t+.26+i*.06,.07); }),
+  knock:go(t=>{ for(let i=0;i<3;i++){ tone(210,t+i*.3,.07,.34,{to:150,bend:.04}); hiss(t+i*.3,.02,.16,900); } }), // tap tap tap: let me through
   pop:go(t=>{ tone(210,t,.4,.7,{to:42,bend:.25}); hiss(t,.45,.5,900,{to:180}); for(let i=0;i<6;i++) earth(t+.12+i*.06,.14); }),
   crack:go(t=>{ earth(t,.5); wood(48,t,.4,sfxG,.12); earth(t+.07,.35); }),
   ice:go(t=>[96,91,98,103].forEach((m,i)=>bell(m,t+i*.05,.08,sfxG,.6))),

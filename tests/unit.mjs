@@ -1,6 +1,6 @@
 // Rules, dictionary and campaign checks: node tests/unit.mjs   (campaign part runs on every core)
 import fs from 'node:fs'; import os from 'node:os'; import assert from 'node:assert/strict'; import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
-import {Lex,newState,judge,playWord,dig,boom,won,clone,bestWord,assign,improve,cost,breeze,crumble,encodeCols,decodeCols,rng,pushRows,trimTop,depth,height,view,hasWord,keyPossible,KEY_COINS} from '../js/engine.js';
+import {peek,walls,Lex,newState,judge,playWord,dig,boom,won,clone,bestWord,assign,improve,cost,breeze,crumble,encodeCols,decodeCols,rng,pushRows,trimTop,depth,height,view,hasWord,keyPossible,KEY_COINS} from '../js/engine.js';
 import {simulate} from '../js/levelgen.js'; import {TOTAL} from '../js/regions.js';
 const lex=new Lex(fs.readFileSync('data/words.txt','utf8')), common=new Lex(fs.readFileSync('data/common.txt','utf8')), levels=JSON.parse(fs.readFileSync('data/levels.json')), words=common.a.filter(w=>w.length<=6);
 if(!isMainThread){ // plays its share of the campaign with a simulated player, and at random
@@ -14,6 +14,7 @@ t('dictionary',()=>{ for(const w of ['tree','quiz','zebra','colour','color','sel
 t('level text round trip',()=>{ for(const l of levels) assert.equal(encodeCols(decodeCols(l.b)),l.b); });
 t('any letters make a word: no need to touch, no order',()=>{ const s=lv('tzzz/zzzc/zazz'); const p=[[1,3],[2,1],[0,0]]; assert.equal(judge(s,p,lex).word,'cat'); playWord(s,p,'cat'); assert.equal(text(s),'.zzz/zzz./z.zz'); });
 t('used letters vanish and nothing falls',()=>{ const s=lv('ztac'); playWord(s,[[0,3],[0,2],[0,1]],'cat'); assert.equal(text(s),'z...'); assert.equal(s.pips[0].r,1); });
+t('peek shows the move without making it; walls are the tiles shutting the worm in',()=>{ const s=lv('zzc/taz'), was=JSON.stringify(s), m=peek(s,[[0,2],[1,1],[1,0]]); assert.equal(JSON.stringify(s),was); const ev=playWord(s,[[0,2],[1,1],[1,0]],'cat'); assert.deepEqual(m,ev.filter(e=>e.k==='move')); const w=walls(s,s.pips[0]); assert(w.length&&w.every(([c,r])=>s.cols[c][r]&&r<=s.pips[0].r)); });
 t('worm tunnels sideways and home',()=>{ const s=lv('zzc/taz'); const ev=playWord(s,[[0,2],[1,1],[1,0]],'cat'); assert(!won(s)); assert.equal(s.pips[0].r,2); assert(ev.some(e=>e.k==='move')); const q=lv('zac/tz.'); playWord(q,[[0,2],[0,1],[1,0]],'cat'); assert.deepEqual([q.pips[0].c,q.pips[0].r],[0,1]); dig(q,1,1); assert(won(q)); });
 t('unusable picks refused',()=>{ const s=lv('tac/R1zz'); assert.equal(judge(s,[[0,2],[0,2],[0,1]],lex).why,'path'); assert.equal(judge(s,[[0,2],[1,0],[0,0]],lex).why,'path'); assert.equal(judge(s,[[0,2],[0,1]],lex).why,'short'); assert.equal(judge(s,[[0,0],[0,1],[1,1]],lex).why,'unknown'); });
 t('three-letter words are rationed',()=>{ const s=lv('tactac',[0],{h:1}); playWord(s,[[0,5],[0,4],[0,3]],'cat'); assert.equal(s.short,0); assert.equal(judge(s,[[0,2],[0,1],[0,0]],lex).why,'three'); });

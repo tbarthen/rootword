@@ -1,6 +1,6 @@
 # grade the renders and pack them for the game: python pack.py <out dir>
 import sys,os; from PIL import Image,ImageFilter,ImageEnhance,ImageChops; import numpy as np
-O=sys.argv[1]; fresh=lambda src,dst:not os.path.exists(dst) or max(os.path.getmtime(x) for x in ([src] if isinstance(src,str) else src))>os.path.getmtime(dst); [os.makedirs(f'{O}/{d}',exist_ok=True) for d in('t','w','th','k','s','c')]
+O=sys.argv[1]; fresh=lambda src,dst:not os.path.exists(dst) or max(os.path.getmtime(x) for x in ([src] if isinstance(src,str) else src))>os.path.getmtime(dst); [os.makedirs(f'{O}/{d}',exist_ok=True) for d in('t','w','k','s','c')]
 P='garden bones reef crystals wreck shroom ice city trench sewer lava moon'.split()
 def grade(im,gain=1,con=1.08,sat=1.12,warm=0,bloom=0,gam=1):
     a=im.getchannel('A') if im.mode=='RGBA' else None; im=im.convert('RGB'); x=np.asarray(im,float)/255
@@ -11,7 +11,7 @@ def grade(im,gain=1,con=1.08,sat=1.12,warm=0,bloom=0,gam=1):
 G={'garden':dict(warm=.04,bloom=.5,gain=1.12),'bones':dict(warm=.04,bloom=.5,gain=1.1),'reef':dict(bloom=.35),'crystals':dict(bloom=.45),'wreck':dict(bloom=.35,gain=1.05),'shroom':dict(bloom=.4,sat=1.25,con=1.18),'ice':dict(bloom=.3,con=1.12),'city':dict(warm=.05,bloom=.5,sat=1.15),'trench':dict(con=1.15,gam=1.1),'sewer':dict(bloom=.6,gain=1.12,sat=1.05),'lava':dict(bloom=.7,sat=1.25,con=1.15,gam=1.1,warm=.05),'moon':dict(bloom=.5,sat=1.15)}
 for n in P:
     f=f'out/top_{n}.png'
-    if os.path.exists(f) and fresh(f,f'{O}/t/{n}.webp'): im=grade(Image.open(f),**G[n]); im.save(f'{O}/t/{n}.webp',quality=82,method=4); q=im.convert('RGB').crop((0,0,im.width,int(im.height*.86))); q.resize((640,int(640*q.height/q.width)),Image.LANCZOS).save(f'{O}/th/{n}.webp',quality=74,method=4)
+    if os.path.exists(f) and fresh(f,f'{O}/t/{n}.webp'): im=grade(Image.open(f),**G[n]); im.save(f'{O}/t/{n}.webp',quality=82,method=4)
     f=f'out/w_{n}.png'
     if os.path.exists(f) and fresh(f,f'{O}/w/{n}.webp'): grade(Image.open(f),con=1.05,sat=1.1,gain={'garden':1.1,'lava':1.15,'wreck':1.3,'trench':1.15}.get(n,1.12)).convert('RGB').save(f'{O}/w/{n}.webp',quality=74,method=4)
 def row(fs,z,out,**g):

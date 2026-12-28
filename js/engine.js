@@ -81,6 +81,10 @@ export function route(s,p){ const from=new Map([[p.c*1e4+p.r,null]]), q=[[p.c,p.
   for(let i=0;i<q.length;i++){ const [c,r]=q[i]; if(r===0&&!s.deep){ best=q[i]; break; } if(r<best[1]) best=q[i];
     for(const [x,y] of [[0,-1],[-1,0],[1,0],[0,1]]){ const C=c+x,R=r+y,k=C*1e4+R; if(!open(s,C,R)||from.has(k)) continue; from.set(k,[c,r]); q.push([C,R]); } }
   if(best[1]>=p.r&&!(best[1]===0&&!s.deep)) return null; const out=[]; for(let b=best;b;b=from.get(b[0]*1e4+b[1])) out.unshift(b); if(best[1]===0&&!s.deep) out.push([best[0],-1]); return out; }
+// the tiles that shut a worm in: clear one of them and there is somewhere new to go. [c, r, from c, from r], none above it
+export function walls(s,p){ const from=new Set([p.c+','+p.r]), q=[[p.c,p.r]], out=new Map; for(let i=0;i<q.length;i++){ const [c,r]=q[i]; for(const [x,y] of [[0,-1],[-1,0],[1,0],[0,1]]){ const C=c+x,R=r+y,k=C+','+R; if(open(s,C,R)){ if(!from.has(k)){ from.add(k); q.push([C,R]); } } else if(R<=p.r&&s.cols[C]?.[R]&&!out.has(k)) out.set(k,[C,R,c,r]); } } return [...out.values()]; }
+// where the worms would go if these tiles were used, without using them
+export function peek(s,path){ const n=clone(s),ev=[]; clearCells(n,path,ev); return ev.filter(e=>e.k==='move'); }
 function settle(s,ev){ s.pips.forEach((p,i)=>{ if(p.done) return; const path=route(s,p); if(!path) return; const e=path.at(-1); const home=e[1]<0; const drop=p.r-Math.max(0,e[1]); [p.c,p.r]=e; if(home) p.done=true; ev&&ev.push({k:'move',pip:i,path,home,drop}); }); }
 
 // Removes the given cells plus whatever they set off. Mutates s, returns events.

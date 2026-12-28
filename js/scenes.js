@@ -32,3 +32,20 @@ export const SCENES=[
  {id:'moon',n:'The Far Moon',icon:'moonrock1',sky:['#2b1a44','#4a3668'],g:['#77706a','#5a5450','#3f3a3c','#25222a'],deep:'#0a0812',tiles:['#c4beb4','#bab1a6','#adabb2'],ink:'#1d1826',air:'glint',
   p:[['moonrock1',0,1,1.3],['moonrock2',0,1,1.3],['crystal3',.1,1,1.6],['icecrystal',.2,1,1.5],['shield',.3,1,1.3],['lantern',.1,.9,1.1]],big:[['horse',.34,2.4],['bigcrystal',.68,4.4]],c:[['jelly3',0,1],['jelly2',.2,1]]}];
 export const sceneOf=n=>Math.floor(n/10)%SCENES.length; // a new place every ten levels
+
+// what each place is, for its full-screen view: [what it stands for, what to look out for]
+export const ABOUT={
+ garden:['An old walled garden at the edge of a sunny wood. Gardeners have lost and buried things under this lawn for hundreds of years.','a sword stuck in the ground, and a door that leads who knows where'],
+ bones:['Dry golden hills that were once a sea, and then a land of giants. The deeper you dig, the older the bones.','a horned dinosaur skull and a nest of very old eggs'],
+ reef:['A warm, shallow sea. You start at the surface with a ship on the horizon and sink past kelp and coral.','a little ship resting on the sea bed'],
+ crystals:['A mountain that is hollow inside. Crystals have grown in the dark there for a million years.','crystals taller than the worm’s whole tunnel'],
+ wreck:['A treasure ship went down here in a storm. Its cargo is scattered all the way to the bottom.','cannons, barrels and the galleon itself'],
+ shroom:['A damp, quiet forest where the toadstools grow as big as trees, above the ground and below it.','one huge ring of toadstools, all grown together'],
+ ice:['A snowy valley over frozen caves. Things that fall in here stay just as they were.','icicles, shields and a mammoth in the ice'],
+ city:['A grand old city, with an even older one buried underneath. Every layer is somebody’s cellar.','statues, vases and a cathedral window'],
+ trench:['The deepest part of the ocean, where sunlight never reaches and the animals make their own light.','a sunken ship, a whale and glowing jellyfish'],
+ sewer:['Candlelit tunnels under an old church. A bit gloomy, but the locals are friendly.','mirrors, urns and an iron gate'],
+ lava:['A volcano that is only half asleep. It gets warmer, and redder, the further down you go.','black glass and a nest of dragon eggs'],
+ moon:['The far side of the moon. There is no air and hardly any gravity, so the jellyfish float.','a bronze horse nobody can explain, and giant crystals']};
+const WHO={ladybug:'ladybugs',butterfly:'butterflies',butterfly2:'butterflies',snail:'snails',bee:'bees',mouse:'mice',crab:'crabs',turtle:'turtles',bat:'little bats',fish1:'fish',fish2:'fish',fish3:'fish',puffer:'pufferfish',seadragon:'sea dragons',jelly1:'jellyfish',jelly2:'jellyfish',jelly3:'jellyfish',ray:'rays',whale:'a whale'};
+export const locals=S=>{ const a=[...new Set(S.c.map(c=>WHO[c[0]]))]; return a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a.at(-1); };
