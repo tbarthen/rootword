@@ -13,6 +13,6 @@ It is a folder of static files with no build step. Upload the folder to any HTTP
 - **iPad, iPhone:** Safari, Share, Add to Home Screen. **Mac Safari:** File, Add to Dock.
 
 ## Changing it
-After any edit run `node tools/build-sw.mjs`, or installed copies keep the old version. `npm run levels` regenerates the campaign. Tests: `npm test`; with Playwright installed and the server running, `node tests/e2e.mjs` and `node tests/pwa.mjs`; `xvfb-run node tests/webkit.mjs` for WebKitGTK.
+After any edit run `node tools/build-sw.mjs`, or installed copies keep the old version. Players then get the update by themselves the next time they open the game online. `npm run levels` regenerates the campaign. Tests: `npm test`; with Playwright installed and the server running, `node tests/e2e.mjs` and `node tests/pwa.mjs`; `xvfb-run node tests/webkit.mjs` for WebKitGTK.
 
 Word list: SCOWL (data/WORDLIST-LICENSE.txt). Fonts: SIL Open Font License (fonts/).
