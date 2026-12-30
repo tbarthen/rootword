@@ -132,3 +132,8 @@ textarea{width:100%;height:84px;border-radius:10px;border:var(--line);padding:10
 @media(max-width:359px){.strip{gap:2px;padding-inline:2px}.strip span{font-size:11px;letter-spacing:-.02em;padding-inline:0}}
 #sheet .pausing .btn{flex:1 1 calc(50% - 5px);padding-inline:8px}#sheet .pausing .go{min-height:58px;white-space:nowrap}#sheet .pausing+.link{justify-self:center}@media(max-width:400px){#sheet .pausing .go{font-size:16px}#sheet .pausing .btn{font-size:15.500px}#sheet .pausing .go{font-size:16px}}
 #sheet.cover{background:radial-gradient(#0000 40%,#000a),url(../art/ui/wood.webp) 0 0/520px,var(--bg);animation:none}
+/* wide screens with room: word and tips beside the board */
+.side #bar{left:var(--x);right:calc(14px + var(--sar));width:auto;max-width:470px;transform:none;container-type:inline-size}.side .word b{font-size:min(29px,calc(118cqw/max(6,var(--n,6))))}
+.side #tip{position:fixed;left:var(--x);right:calc(14px + var(--sar));bottom:calc(80px + var(--sab));max-width:470px;padding:0}.side #found{max-height:calc(100% - 150px)}
+@media(max-height:500px){.side .word b{font-size:min(23px,calc(118cqw/max(6,var(--n,6))))}.side #tip{bottom:calc(65px + var(--sab))}}
+#tip{pointer-events:none}

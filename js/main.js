@@ -1,7 +1,7 @@
 import {Lex,rng,hash,newState,judge,playWord,boom,won,pattern,selectable,bestWord,hasWord,assign,improve,breeze,crumble,pushRows,trimTop,decodeCols,height,depth,active,cost,rootWord,keyPossible,KEY_COINS,KEY_SECS,legalPath,peek,steady} from './engine.js';
 import {REGIONS,PER,TOTAL} from './regions.js';
 import {build,tune} from './levelgen.js';
-import {Board,COATS,drawTile,drawBird,wormAt,thing} from './render.js';
+import {LETTER,Board,COATS,drawTile,drawBird,wormAt,thing} from './render.js';
 import {art,onart,ready} from './art.js';
 import {SCENES,sceneOf,ABOUT,locals} from './scenes.js';
 import * as AU from './audio.js';
@@ -117,7 +117,10 @@ function clock(){ if(G){ S().st.time+=Math.min(600,Math.max(0,(Date.now()-G.t0)/
 function leaveGame(){ clock(); if(G&&!G.over) persist(); G=null; clearTimeout(hintT); board.hint=null; board.scare=false; ST.save(); }
 function exitGame(){ const m=G; if(m?.mode==='level'){ const r=Math.floor(m.n/PER); show('layer',r); } else show(m?.mode==='daily'?'daily':'home'); }
 
-function measure(){ const r=q=>$(q).getBoundingClientRect(); board.inset=matchMedia('(min-aspect-ratio:1/1) and (min-width:540px)').matches?[6,Math.max(62,innerHeight-r('#bar').top+4)]:[r('#key').bottom+2,innerHeight-r('#foot').top+2]; }
+function measure(){ const r=q=>$(q).getBoundingClientRect(), wide=matchMedia('(min-aspect-ratio:1/1) and (min-width:540px)').matches; let x=0;
+  // wide screens: the word goes beside the board when there is room, so that it covers no letters
+  if(wide){ const s=r('#slot'), z=Math.min((s.width-10)/G.s.w,(innerHeight-12)/7.1,94); x=(s.left+s.right+z*G.s.w)/2+14; if(innerWidth-x<250) x=0; }
+  $('#game').classList.toggle('side',!!x); $('#game').style.setProperty('--x',x+'px'); board.inset=wide?[6,x?0:Math.max(62,innerHeight-r('#bar').top+4)]:[r('#key').bottom+2,innerHeight-r('#foot').top+2]; }
 function homeInset(){ const d=$('#demo').getBoundingClientRect(); board.inset=[d.top,Math.max(0,innerHeight-d.bottom)]; }
 function buildGameUI(){ el(`<div id="game"><header id="hud"><button class="icon" data-do="pause" aria-label="Pause">${I.pause}</button><div class="card"><div class="ttl"><b>${esc(G.title)}</b><small id="where"></small></div><div id="goals"></div><div id="race" role="timer"><span class="track"><i></i></span><canvas id="bird"></canvas><canvas id="prey"></canvas><b id="secs"></b></div></div>${muteBtn()}</header><div id="key"></div><div id="slot"></div><div id="tip" aria-live="polite"></div><footer id="foot"><nav id="tools" aria-label="Tools">${['hint','trowel','breeze','rain'].map(k=>`<button class="tool" id="t-${k}" data-do="tool:${k}">${I[k]}<span>${TOOLN[k]}</span><i></i></button>`).join('')}</nav><div id="bar" aria-live="polite"></div></footer><aside id="found"><h3>Words</h3><ol></ol></aside></div>`);
   paint($('#bird'),40,(g,z)=>drawBird(g,z*.5,z*.5,z*.36,.1,{still:1})); paint($('#prey'),36,(g,z)=>wormAt(g,z*.46,z*.52,z*.95,{still:1,coat:S().coat})); theme(SCENES[G.sc].sky[0]); board.slot=$('#slot'); AU.region(G.sc);
@@ -134,7 +137,7 @@ function tip(html,ms){ const t=$('#tip'); if(!t) return; clearTimeout(G.tipT); t
 const way=m=>{ if(!m?.length) return 'Tap to dig'; if(m.some(e=>e.home)) return 'Tap to dig: treasure!'; const n=Math.max(...m.map(e=>e.drop)); return `Tap to dig: ${n} ${n===1?'row':'rows'} down`; };
 function showWord(){ if(!G) return; showKey(); const box=$('#bar'); if(!box) return; board.path=G.path; board.plan=G.path.length&&legalPath(G.s,G.path)?peek(G.s,G.path):null; $('#foot').classList.toggle('typing',!!G.path.length); if(!G.path.length){ box.innerHTML=''; G.green=false; return; }
   const p=pattern(G.s,G.path), j=judge(G.s,G.path,lex,common), good=!!j.word; const why=good?(j.word===G.s.key&&!G.s.keyDone?'Bonus word! Tap to dig':way(board.plan)):{rune:'Purple tiles need 5+ letters',three:'No 3-letter words left'}[j.why]||'Tap to clear'; if(good&&!G.green) AU.sfx.ready(); G.green=good;
-  box.innerHTML=`<button class="word ${good?'good':'bad'}" data-do="${good?'submit':'clear'}" aria-label="${good?j.word+', play word':p+', clear'}"><b>${esc(good?j.word:p)}</b><small>${why}</small></button>`; }
+  box.innerHTML=`<button class="word ${good?'good':'bad'}" data-do="${good?'submit':'clear'}" aria-label="${good?j.word+', play word':p+', clear'}"><b style="--n:${(good?j.word:p).length}">${esc(good?j.word:p)}</b><small>${why}</small></button>`; }
 
 /* ---------- the raven: the clock ---------- */
 const TICK=.1; let beatAt=0;
@@ -161,7 +164,11 @@ function finishTurn(){ if(!G||G.over) return; G.wait=false; const s=G.s, g=G; if
   if(!hasWord(s,common,board.rows())){ if(breeze(s,common,board.rows())){ board.apply(s,[]); AU.sfx.wind(); toast('No words left up here, so the letters got a shuffle.'); } else { board.apply(s,crumble(s)); toast('Nothing left to spell. The ground gives way.'); setTimeout(()=>G===g&&finishTurn(),600); } persist(); refresh(); } else if(coaching()) coach(); newTile(); }
 
 const cv=$('#cv'), playing=()=>screen==='game'&&G&&!G.over&&!G.wait;
-cv.addEventListener('pointerdown',e=>{ if(!playing()||!e.isPrimary||e.button>0) return; if(board.pan) return board.skipPan(); const c=board.cellAt(e.clientX,e.clientY), [lo,hi]=board.rows(); if(!c||c[1]<lo||c[1]>hi) return; const s=G.s,t=s.cols[c[0]][c[1]];
+const tileAt=(x,y)=>{ const c=board.cellAt(x,y), [lo,hi]=board.rows(LETTER); return c&&c[1]>=lo&&c[1]<=hi?c:null; };
+// phones hand a touch that lands near a button to the button. Go by where the finger was: a letter there gets the tap, and no tool is spent
+const strayed=(e,x,y)=>e.target!==cv&&playing()&&sheet.hidden&&document.elementFromPoint(x,y)===cv&&!!tileAt(x,y);
+let onBoard=false; addEventListener('click',e=>{ if(onBoard&&e.isTrusted&&e.detail){ e.stopImmediatePropagation(); e.preventDefault(); } },true); // a tap that went to the board presses nothing else
+addEventListener('pointerdown',e=>{ onBoard=playing()&&(e.target===cv||strayed(e,e.clientX,e.clientY)); if(!onBoard||!e.isPrimary||e.button>0) return; if(board.pan) return board.skipPan(); const c=tileAt(e.clientX,e.clientY); if(!c) return; const s=G.s,t=s.cols[c[0]][c[1]];
   if(G.digging){ G.digging=false; tip(''); if(!spend('trowel')) return refresh(); board.hint=null; after(boom(s,...c)); return; }
   if(!selectable(t)){ AU.sfx.bad(); return tip({r:t.n>1?'Tough rock! Use letters right beside it, twice.':'Solid rock. Use a letter right beside it to crack it.',h:'Snip the brambles: use a letter right beside them.',l:'Spell with the golden key letter to open every lock.',c:'Use a letter right beside the crate to open it.'}[t.t],2600); }
   start(); const i=G.path.findIndex(p=>p[0]===c[0]&&p[1]===c[1]); if(i>=0){ G.path=G.path.filter((_,k)=>k!==i); AU.sfx.back(); } else if(G.path.length<14){ G.path=[...G.path,c]; AU.sfx.pick(G.path.length-1); } G.typed=''; buzz(6); picked(); });
@@ -170,8 +177,8 @@ const start=()=>board.skipPan();
 function picked(){ showWord(); if(coaching()) coachStep(); }
 addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(screen==='game'&&sheet.hidden&&G&&(G.path.length||G.digging)){ DO.clear(); return; } if(screen!=='home'&&screen!=='load') goBack(); else if(!sheet.hidden) goBack(); return; }
   if(!playing()||!sheet.hidden||e.ctrlKey||e.metaKey||e.altKey) return; AU.unlock();
-  if(/^[a-z]$/i.test(e.key)){ start(); const had=G.path.length&&!G.typed?pattern(G.s,G.path).replace(/\?/g,''):G.typed, t=had+e.key.toLowerCase(); if(t.length>14) return; const p=assign(G.s,t,{rows:board.rows(),partial:true}); if(!p){ AU.sfx.bad(); toast(`No ${e.key.toUpperCase()} left on screen.`,1100); return; } G.typed=t; G.path=p; const j=judge(G.s,p,lex,common); if(j.word) G.path=improve(G.s,p,j.word,board.rows()); AU.sfx.pick(t.length-1); picked(); }
-  else if(e.key==='Backspace'){ e.preventDefault(); if(G.typed){ G.typed=G.typed.slice(0,-1); G.path=G.typed?assign(G.s,G.typed,{rows:board.rows(),partial:true})||[]:[]; } else G.path=G.path.slice(0,-1); AU.sfx.back(); picked(); }
+  if(/^[a-z]$/i.test(e.key)){ start(); const had=G.path.length&&!G.typed?pattern(G.s,G.path).replace(/\?/g,''):G.typed, t=had+e.key.toLowerCase(); if(t.length>14) return; const p=assign(G.s,t,{rows:board.rows(LETTER),partial:true}); if(!p){ AU.sfx.bad(); toast(`No ${e.key.toUpperCase()} left on screen.`,1100); return; } G.typed=t; G.path=p; const j=judge(G.s,p,lex,common); if(j.word) G.path=improve(G.s,p,j.word,board.rows(LETTER)); AU.sfx.pick(t.length-1); picked(); }
+  else if(e.key==='Backspace'){ e.preventDefault(); if(G.typed){ G.typed=G.typed.slice(0,-1); G.path=G.typed?assign(G.s,G.typed,{rows:board.rows(LETTER),partial:true})||[]:[]; } else G.path=G.path.slice(0,-1); AU.sfx.back(); picked(); }
   else if(e.key==='Enter'&&G.path.length&&!e.target.closest?.('[data-do]')){ e.preventDefault(); submit(); } });
 
 /* ---------- tools ---------- */
