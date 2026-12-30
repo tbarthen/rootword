@@ -178,7 +178,7 @@ export function breeze(s,lex,rows=view(s)){ const f=rng(Math.floor(rnd(s)*429496
 // last resort when no word can be made at all: the ground gives way under the worm
 export function crumble(s){ const a=active(s)[0]; if(a&&a.r>0) return dig(s,a.c,a.r-1); // worms are home, gems are left
   for(let c=0;c<s.w;c++) for(let r=height(s)-1;r>=0;r--) if(s.cols[c][r]?.t==='a') return dig(s,c,r); return []; }
-export function pushRows(s,rows){ // endless digs: new ground goes underneath. rows[0] is the lowest
+export function pushRows(s,rows){ // quests: new ground goes underneath. rows[0] is the lowest
   s.cols=s.cols.map((col,c)=>[...rows.map(row=>row[c]&&({...row[c],id:s.id++})),...col]); for(const p of s.pips) p.r+=rows.length; s.added+=rows.length; }
 export function trimTop(s,keep){ const H=Math.max(...s.pips.map(p=>p.r))+keep; if(H<height(s)-8){ s.cols=s.cols.map(c=>c.slice(0,H)); s.trim=true; } }
 export const depth=s=>s.added+s.h0-Math.min(...s.pips.map(p=>p.r));
