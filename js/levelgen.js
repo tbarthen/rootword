@@ -1,5 +1,5 @@
 // Level construction and the simulated players that tune it.
-import {rng,letter,newState,clone,playWord,won,cost,breeze,crumble,encodeCols,DIGRAPHS,assign} from './engine.js';
+import {rng,letter,view,decodeCols,newState,clone,playWord,won,cost,breeze,crumble,encodeCols,DIGRAPHS,assign} from './engine.js';
 import {REGIONS,PER} from './regions.js';
 
 export function build(seed,o){ const f=rng(seed); const {w,d,twin,creep,mix,dens}=o; const cols=Array.from({length:w},()=>Array.from({length:d},()=>({t:'',ch:''}))); let p=[w>>1];
@@ -28,6 +28,17 @@ export function simulate(level,words,seed,{see=8,cap=90}={}){ const s=newState(l
   return won(s)?s.used:Infinity; }
 // m: words an ordinary player needs; s: words for three and two stars; t: seconds until the bird arrives
 export function tune(level,words,seed,secs,runs=7,see=8){ const r=Array.from({length:runs},(_,i)=>simulate(level,words,seed+i*7919,{see})).sort((a,b)=>a-b); const med=r[runs>>1]; if(!isFinite(r[runs-1])) return null; const a=Math.max(r[1],r[0]+1); return {...level,m:med,s:[a,Math.max(a+2,Math.ceil(med*1.3))],t:Math.round((med*secs+20)/5)*5}; }
+
+// The same level with its letters somewhere else, for playing it again. Whole columns trade places, then the letters do: those of the first
+// screen among themselves, so that the bonus word can still be spelled there, and those below among themselves.
+export function scramble(level,seed){ const f=rng(seed*7919+13), mix=a=>{ for(let i=a.length-1;i>0;i--){ const j=f.int(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }, src=decodeCols(level.b), w=src.length, lo=view(newState(level))[0];
+  for(let k=0;k<200;k++){ const at=[...src.keys()]; if(level.p.length>1){ if(f()<.5) at.reverse(); } else mix(at); const cols=at.map(c=>src[c].map(t=>t&&{...t})), p=level.p.map((q,i)=>Array.isArray(q)?[at.indexOf(q[0]),q[1]]:q);
+    const all=cols.flatMap(c=>c.map((t,r)=>({t,r}))).filter(q=>q.t?.ch&&q.t.t!=='s'&&q.t.t!=='w');
+    for(const band of [all.filter(q=>q.r>=lo),all.filter(q=>q.r<lo)]) for(const set of [band.filter(q=>q.t.t===''),band.filter(q=>q.t.ch.length===1)]){ const ch=mix(set.map(q=>q.t.ch)); set.forEach((q,i)=>{ q.t.ch=ch[i]; }); }
+    const l={...level,b:encodeCols(cols),p}; if(l.b!==level.b&&(!l.k||assign(newState(l),l.k))) return l; }
+  return level; }
+// Is this layout as fair as the one the level was tuned on? Three stars within reach, and an ordinary player gets there in time.
+export function fair(l,words,seed,runs=7,see=8){ const r=Array.from({length:runs},(_,i)=>simulate(l,words,seed+i*7919,{see})).sort((a,b)=>a-b); return isFinite(r[runs-1])&&r[0]<=l.s[0]&&r[runs>>1]<=Math.max(l.m+1,l.m*1.25)&&r[runs>>1]*14<=l.t; }
 
 // how deep each level goes: always taller than the screen, and deeper as the game goes on
 export function plan(n){ // difficulty for campaign level n (0-based): climbs across the game, breathes inside each layer
