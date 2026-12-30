@@ -1,5 +1,7 @@
-// Bonus words. `node tools/keys.mjs` renames them on every campaign level without touching the boards.
-import fs from 'node:fs'; import {Lex,newState,rootWord,bestWord,rng} from '../js/engine.js';
+// The bonus word of a campaign level, and on some levels a rock ledge with a home under it.
+import {newState,bestWord,rng,decodeCols,encodeCols} from '../js/engine.js'; import {buried,hollow} from '../js/levelgen.js'; import {Lex} from '../js/engine.js';
 const NO=/^(sissy|loser|stung|corpse|killer?s?|murder.*|deaths?|dying|bloody|blood|vomit|idiots?|stupid|moron|nazis?|rapes?|raped|rapist|slave.*|porn.*|naked|nude|nudes|horny|penis|vagina|breasts?|tits?|boobs?|butts?|asshole|arse|damn.*|bitch.*|whore.*|slut.*|bastard.*|crap.*|shit.*|fuck.*|piss.*|dicks?|cocks?|cunts?|fags?|faggot|dyke|queer|tramp|cancer|tumou?r|suicid.*|torture.*|terror.*|bombers?|weapons?|heroin|cocaine|opium|drugs?|drunk.*|sexist|sexual|sexy|erotic|orgasm|incest|hitler|holocaust|lynch.*|racis.*|retard.*|spastic|cripple.*|gypsy|abort.*|gimme|bleed.*|stab.*|grave|graves|coffin|hell|satan|demon)$/;
-export const keyFor=(n,l,lex0)=>{ const lex={a:lex0.a.filter(w=>!NO.test(w))}; return n<3?bestWord(newState(l),lex,{min:4,max:4}).word:rootWord(newState(l),lex.a,n<50?5:n<400?6:7,rng(n*53+11)); };
-if(process.argv[1]?.endsWith('keys.mjs')){ const lex=new Lex(fs.readFileSync('data/common.txt','utf8')), L=JSON.parse(fs.readFileSync('data/levels.json')); L.forEach((l,n)=>l.k=keyFor(n,l,lex)); fs.writeFileSync('data/levels.json','[\n'+L.map(l=>JSON.stringify(l)).join(',\n')+'\n]'); }
+const clean=lex=>lex.a.filter(w=>!NO.test(w));
+// the very first level teaches: its bonus word is there to be taken. On all others it has to be dug for. try: another go at the same level
+export function dress(n,l,lex,go=0){ const words=clean(lex), f=rng(n*53+11+go*977); if(!n) return {...l,k:bestWord(newState(l),{a:words},{min:4,max:4}).word}; const g=rng(n*97+5); if(n>=7&&g()<.17){ const c=decodeCols(l.b); if(hollow(c,f,l.p)) l={...l,b:encodeCols(c)}; } if(go>40&&l.b.includes('W')) l={...l,b:l.b.replace(/W(?=[^/]{0,9}(\/|$))/,'e')}; // star tiles can stand in for any letter: too many of them and no word is hard
+  return buried(l,words,n<3?4:n<50?5:n<400?6:7,f); }

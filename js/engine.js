@@ -2,7 +2,7 @@
 //
 // The board is a block of ground: cols[c][r], row 0 at the bottom, null where it has been dug out.
 // Any letters on screen can make a word: they need not touch. Used tiles vanish and the tiles above drop
-// to fill the gap, so a column is always packed. The worm rides on top of its column, walks along level
+// to fill the gap, so a column is packed, except under a rock ledge: that stays put and carries what is above it. The worm rides on top of its column, walks along level
 // ground and falls into any drop it comes to; it never climbs. A buried worm holds up the tiles above it.
 // Below row 0 is the treasure; row `height` is the surface.
 
@@ -10,8 +10,8 @@ export const DIGRAPHS = ['qu','th','er','in','st','an','re','ing','ed','ch'];
 export const VAL = {a:1,b:3,c:3,d:2,e:1,f:4,g:2,h:4,i:1,j:8,k:5,l:1,m:3,n:1,o:1,p:3,q:10,r:1,s:1,t:1,u:1,v:4,w:4,x:8,y:4,z:10};
 
 // tile types: '' plain, d dew, r rock(n hits), i ice, a amber, p popper, t taproot, h thorn,
-// k key, l lock, s shifter(alt), e ember(n), w wild, u rune (5+ letters), c clay
-const BLOCKED = 'rhlc';
+// g rock ledge with a home under it, k key, l lock, s shifter(alt), e ember(n), w wild, u rune (5+ letters), c clay
+const BLOCKED = 'rhlcg';
 export const selectable = t => t.t==='' || !BLOCKED.includes(t.t);
 
 export function rng(seed){ let a=seed>>>0; const f=()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; f.int=n=>Math.floor(f()*n); f.pick=x=>x[f.int(x.length)]; f.state=()=>a; return f; }
@@ -42,12 +42,12 @@ const dec=c=>c>='0'&&c<='9'?DIGRAPHS[+c]:c;
 export function encodeCols(cols){ return cols.map(c=>c.map(t=>{ if(!t) return '.';
   if(t.t==='') return enc(t.ch);
   const T=t.t.toUpperCase();
-  if(t.t==='r') return T+t.n; if(t.t==='w') return T; if(t.t==='s') return T+t.alt; if(t.t==='e') return T+t.n.toString(36)+enc(t.ch);
+  if(t.t==='r') return T+t.n; if(t.t==='w'||t.t==='g') return T; if(t.t==='s') return T+t.alt; if(t.t==='e') return T+t.n.toString(36)+enc(t.ch);
   return T+enc(t.ch); }).join('')).join('/'); }
 export function decodeCols(s){ return s.split('/').map(c=>{ const out=[]; let i=0; while(i<c.length){ const x=c[i++]; if(x==='.'){ out.push(null); continue; }
   if(x<'A'||x>'Z'){ out.push({t:'',ch:dec(x)}); continue; }
   const t=x.toLowerCase();
-  if(t==='r') out.push({t,ch:'',n:+c[i++]}); else if(t==='w') out.push({t,ch:'?'});
+  if(t==='r') out.push({t,ch:'',n:+c[i++]}); else if(t==='w') out.push({t,ch:'?'}); else if(t==='g') out.push({t,ch:''});
   else if(t==='s'){ const alt=c.slice(i,i+3); i+=3; out.push({t,ch:alt[0],alt}); }
   else if(t==='e'){ const n=parseInt(c[i++],36); out.push({t,ch:dec(c[i++]),n}); }
   else out.push({t,ch:dec(c[i++])}); } return out; }); }
@@ -87,14 +87,19 @@ export function ledge(s,p){ const ok=c=>open(s,c,p.r)&&!open(s,c,p.r-1); let a=p
 export function walls(s,p){ const [a,b]=ledge(s,p),out=[],r=p.r; if(r>0) for(let c=a;c<=b;c++) if(s.cols[c][r-1]) out.push([c,r-1,c,r]); for(const [c,f] of [[a-1,a],[b+1,b]]) if(s.cols[c]?.[r]&&!s.cols[c][r+1]) out.push([c,r,f,r]); return out; }
 // where the worms would go if these tiles were used, without using them
 export function peek(s,path){ const n=clone(s),ev=[]; clearCells(n,path,ev); return ev.filter(e=>e.k==='move'); }
+// rock ledges, and the lowest open row of the home under one
+export const HOME_COINS=5, ledges=s=>s.cols.flatMap((col,c)=>col.map((t,r)=>t?.t==='g'?[c,r,t]:null).filter(Boolean));
+export const floor=(s,c,r)=>{ while(r>0&&!s.cols[c][r-1]) r--; return r; };
 // tiles drop into the gaps below them and the worms go as low as they can, until everything is at rest
 function settle(s,ev=[]){ const H=height(s), was=new Map, start=s.pips.map(p=>[[p.c,p.r]]); s.cols.forEach(col=>col.forEach((t,r)=>t&&was.set(t.id,r)));
   for(let more=true;more;){ more=false;
-    s.cols.forEach((col,c)=>{ const out=[], mine=s.pips.map((p,i)=>[p,i]).filter(([p])=>!p.done&&p.c===c), to=(p,i,r)=>{ while(p.r>r) start[i].push([c,--p.r]); }; let top=-1; col.forEach((t,r)=>{ if(t) top=r; });
-      const held=mine.filter(([p])=>p.r<top), rows=held.map(([p])=>p.r); for(let r=0;r<H;r++){ if(col[r]) out.push(col[r]); else if(rows.includes(r)){ held.forEach(([p,i],k)=>{ if(rows[k]===r) to(p,i,out.length); }); out.push(null); } }
-      for(const [p,i] of mine) if(!held.some(([q])=>q===p)) to(p,i,out.length); while(out.length<H) out.push(null); s.cols[c]=out; });
+    s.cols.forEach((col,c)=>{ const all=[], cuts=[]; col.forEach((t,r)=>{ if(t?.t==='g') cuts.push(r); }); cuts.push(H); let lo=0; // each stretch between ledges packs down by itself
+      for(const hi of cuts){ const out=[], mine=s.pips.map((p,i)=>[p,i]).filter(([p])=>!p.done&&p.c===c&&p.r>=lo&&(p.r<hi||hi===H)), to=(p,i,r)=>{ while(p.r>r) start[i].push([c,--p.r]); }; let top=-1; for(let r=lo;r<hi;r++) if(col[r]) top=r;
+        const held=mine.filter(([p])=>p.r<top), rows=held.map(([p])=>p.r); for(let r=lo;r<hi;r++){ if(col[r]) out.push(col[r]); else if(rows.includes(r)){ held.forEach(([p,i],k)=>{ if(rows[k]===r) to(p,i,lo+out.length); }); out.push(null); } }
+        for(const [p,i] of mine) if(!held.some(([q])=>q===p)) to(p,i,lo+out.length); while(out.length<hi-lo) out.push(null); all.push(...out); if(hi<H) all.push(col[hi]); lo=hi+1; } s.cols[c]=all; });
     s.pips.forEach((p,i)=>{ if(p.done) return; const path=route(s,p); if(path){ start[i].push(...path.slice(1)); [p.c,p.r]=path.at(-1); more=true; } if(p.r===0&&!s.deep){ p.done=true; start[i].push([p.c,-1]); more=true; } }); }
   s.pips.forEach((p,i)=>{ const path=start[i]; if(path.length>1) ev.push({k:'move',pip:i,path,home:p.done,drop:path[0][1]-Math.max(0,path.at(-1)[1])}); });
+  for(const [c,r,g] of ledges(s)) if(!g.met&&s.pips.some((p,i)=>{ const at=[...start[i]]; if(!p.done){ const [a,b]=ledge(s,p); for(let x=a;x<=b;x++) at.push([x,p.r]); } return at.some(([x,y])=>x===c&&y<r&&y>=floor(s,c,r)); })){ g.met=1; s.dew+=HOME_COINS; ev.push({k:'meet',id:g.id,c,r:r-1}); }
   s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(t&&was.get(t.id)!==r) ev.push({k:'fall',id:t.id,c,from:was.get(t.id),to:r}); })); return ev; }
 // digs saved before tiles fell: close the gaps
 export function steady(s){ if(!won(s)) settle(s); return s; }
@@ -113,7 +118,7 @@ function clearCells(s,path,ev,{byWord=true}={}){
   const hit=new Set; let thorns=0;
   for(const {c,r,t} of [...gone.values()]){ if(t.t==='h') thorns++;
     for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){ const n=cell(c+x,r+y); if(!n||gone.has(n.id)||hit.has(n.id)) continue; const at={id:n.id,c:c+x,r:r+y};
-      if(n.t==='r'){ hit.add(n.id); if(--n.n<=0) gone.set(n.id,{c:c+x,r:r+y,t:n,why:'crack'}); else ev.push({k:'crack',...at}); }
+      if(n.t==='r'||n.t==='g'){ hit.add(n.id); if(n.t==='g'?n.hurt:--n.n<=0) gone.set(n.id,{c:c+x,r:r+y,t:n,why:'crack'}); else { if(n.t==='g') n.hurt=1; ev.push({k:'crack',...at}); } }
       else if(n.t==='h'){ hit.add(n.id); n.t=''; thorns++; ev.push({k:'free',...at}); }
       else if(n.t==='c'){ hit.add(n.id); n.t=''; ev.push({k:'reveal',...at}); } } }
   let key=false; for(const g of gone.values()){ if(g.t.t==='k') key=true; if(g.t.t==='a') s.got++; if(g.t.t==='d') s.dew+=3; ev.push({k:'gone',...g}); }
@@ -154,7 +159,7 @@ export function cost(s){ let v=0; for(const p of active(s)){ const T=dist(s,p); 
 // how much each tile helps: 0 is right under the worm, or in the column that is its best way down
 function worth(s){ const w=s.w,P=new Float32Array(w*height(s)).fill(99); for(const p of active(s)){ const T=dist(s,p),best=Math.min(...T); s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t) return; const n=c+r*w; P[n]=Math.min(P[n],c===p.c&&r>p.r?20:(T[c]-best)*.6+Math.abs(c-p.c)*.3+Math.abs(p.r-1-r)*.03); })); }
   s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t) return; const n=c+r*w; if(t.t==='a') P[n]=Math.min(P[n],1); if(t.t==='k') P[n]=Math.min(P[n],3); if(t.t==='p'||t.t==='t') P[n]=Math.min(P[n]*.6,P[n]); if(t.t==='w') P[n]+=5; })); return P; }
-function pool(s,{rows=view(s),loose}={}){ const P=worth(s),by={}; s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t||r<rows[0]||r>rows[1]||!(selectable(t)||loose&&t.t!=='r')) return; (by[t.ch]??=[]).push({c,r,u:t.t==='u',v:P[c+r*s.w]}); })); for(const k in by) by[k].sort((a,b)=>a.v-b.v); return by; }
+function pool(s,{rows=view(s),loose}={}){ const P=worth(s),by={}; s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t||r<rows[0]||r>rows[1]||!(selectable(t)||loose&&t.t!=='r'&&t.t!=='g')) return; (by[t.ch]??=[]).push({c,r,u:t.t==='u',v:P[c+r*s.w]}); })); for(const k in by) by[k].sort((a,b)=>a.v-b.v); return by; }
 const DG=new Set(DIGRAPHS);
 function take(by,word,partial){ const used={}, out=[]; const go=i=>{ if(i>=word.length) return true; const o=[]; const add=(k,n)=>{ const q=by[k]?.[used[k]||0]; if(q&&(!q.u||word.length>4||partial)) o.push([q.v+(k==='?'?8:0)-(n>1?1:0),k,n,q]); }; add(word[i],1); for(const n of [2,3]){ const k=word.substr(i,n); if(k.length===n&&DG.has(k)) add(k,n); } add('?',1);
     if(!o.length&&partial){ const rest=word.slice(i); for(const k of DIGRAPHS) if(k.length>rest.length&&k.startsWith(rest)) add(k,rest.length); }
