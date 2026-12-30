@@ -9996,6 +9996,7 @@ apricating
 aprication
 apricot
 apricots
+april
 apriori
 apriorism
 apriorisms
@@ -50723,6 +50724,7 @@ decelerators
 decelerometer
 decelerometers
 deceleron
+december
 decemvir
 decemviral
 decemvirate
@@ -74603,6 +74605,7 @@ febrifuges
 febrile
 febrilities
 febrility
+february
 fec
 fecal
 feces
@@ -80890,6 +80893,8 @@ frictionally
 frictionless
 frictionlessly
 frictions
+friday
+fridays
 fridge
 fridges
 fried
@@ -108281,6 +108286,7 @@ jansky
 janskys
 janties
 janty
+january
 japan
 japanesy
 japanize
@@ -109634,6 +109640,7 @@ julienne
 julienned
 juliennes
 julienning
+july
 jumar
 jumared
 jumaring
@@ -109701,6 +109708,7 @@ juncture
 junctures
 juncus
 juncuses
+june
 juneating
 jungle
 jungled
@@ -129296,6 +129304,8 @@ monazites
 monchiquite
 mondain
 mondaine
+monday
+mondays
 monde
 mondegreen
 mondegreens
@@ -138308,6 +138318,7 @@ novelly
 novels
 novelties
 novelty
+november
 novemdecillion
 novena
 novenae
@@ -139800,6 +139811,7 @@ octillionths
 octingenaries
 octingenary
 octingentenary
+october
 octocentenary
 octodecillion
 octodecillions
@@ -184474,6 +184486,8 @@ saturation
 saturations
 saturator
 saturators
+saturday
+saturdays
 saturnalia
 saturnalian
 saturnalianly
@@ -188875,6 +188889,7 @@ septate
 septation
 septations
 septavalent
+september
 septemfid
 septempartite
 septemvir
@@ -206924,6 +206939,8 @@ sundae
 sundaes
 sundari
 sundaris
+sunday
+sundays
 sundeck
 sundecks
 sunder
@@ -215635,6 +215652,8 @@ thurify
 thurifying
 thurl
 thurls
+thursday
+thursdays
 thus
 thusly
 thusness
@@ -221603,6 +221622,8 @@ tucotuco
 tucotucos
 tucutuco
 tucutucos
+tuesday
+tuesdays
 tufa
 tufaceous
 tufas
@@ -237040,6 +237061,8 @@ wedgings
 wedgy
 wedlock
 wedlocks
+wednesday
+wednesdays
 weds
 wee
 weed

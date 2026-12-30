@@ -12,6 +12,8 @@ const all=new Set, common=new Set;
 for(const n of [10,20,35,40,50,55,60,70]) for(const d of ['english','american','british']) for(const w of rd(d,n)) if(ok(w)&&!banned.test(w)){ all.add(w); if(n<=35&&d!=='british'&&w.length<=8&&cleanSet.has(w)&&!crude.test(w)) common.add(w);}
 // SCOWL size 80 (Debian/Ubuntu packages wamerican-huge, wbritish-huge) widens what is accepted
 for(const f of ['american-english-huge','british-english-huge']) if(fs.existsSync('/usr/share/dict/'+f)) for(const w of fs.readFileSync('/usr/share/dict/'+f,'utf8').split('\n')) if(ok(w)&&!banned.test(w)) all.add(w);
+// months and days count too, though the lists leave out words with a capital
+for(const w of 'january february march april may june july august september october november december'.split(' ')) all.add(w); for(const w of 'monday tuesday wednesday thursday friday saturday sunday'.split(' ')) all.add(w).add(w+'s');
 fs.writeFileSync('data/words.txt',[...all].sort().join('\n'));
 fs.writeFileSync('data/common.txt',[...common].sort().join('\n'));
 console.log(all.size,common.size);

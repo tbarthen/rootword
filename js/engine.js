@@ -99,6 +99,9 @@ function settle(s,ev=[]){ const H=height(s), was=new Map, start=s.pips.map(p=>[[
 // digs saved before tiles fell: close the gaps
 export function steady(s){ if(!won(s)) settle(s); return s; }
 
+// the squares the bombs and dynamite in this word would take with them, chains included
+export function blast(s,path){ const at=(c,r)=>r>=0?s.cols[c]?.[r]:null, seen=new Set(path.map(p=>p+'')), q=[...path], out=[]; while(q.length){ const [c,r]=q.shift(), t=at(c,r)?.t, hit=t==='p'?[-1,0,1].flatMap(x=>[-1,0,1].map(y=>[c+x,r+y])):t==='t'?[1,2,3,4].map(y=>[c,r-y]):[]; for(const p of hit) if(at(...p)&&!seen.has(p+'')){ seen.add(p+''); q.push(p); out.push(p); } } return out; }
+
 // Removes the given cells plus whatever they set off. Mutates s, returns events.
 function clearCells(s,path,ev,{byWord=true}={}){
   const cell=(c,r)=>c>=0&&c<s.w&&r>=0?s.cols[c][r]||undefined:undefined;
