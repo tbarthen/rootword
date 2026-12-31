@@ -1,5 +1,5 @@
 // Level construction and the simulated players that tune it.
-import {rng,letter,view,decodeCols,newState,clone,playWord,won,cost,breeze,crumble,encodeCols,DIGRAPHS,assign,height,rootWord} from './engine.js';
+import {rng,letter,view,decodeCols,newState,clone,playWord,won,worthOf,starsFor,breeze,crumble,encodeCols,DIGRAPHS,assign,height,rootWord} from './engine.js';
 import {REGIONS,PER} from './regions.js';
 
 export function build(seed,o){ const f=rng(seed); const {w,d,twin,creep,mix,dens}=o; const cols=Array.from({length:w},()=>Array.from({length:d},()=>({t:'',ch:''}))); let p=[w>>1];
@@ -37,13 +37,18 @@ export function buried(l,words,len,f){ const s=newState(l); return bury(s,words,
 export const deepWord=l=>!assign(newState(l),l.k,{rows:[newState(l).cols[0].length-TOP,99],loose:true});
 const pick3=(f,s)=>{ const a=[...s]; let o=''; while(o.length<3) o+=a.splice(f.int(a.length),1)[0]; return o; };
 
-// A stand-in for a person: thinks of `see` words a turn that the letters on screen can make, plays the most useful one.
-export function simulate(level,words,seed,{see=8,cap=90}={}){ const s=newState(level,seed), f=rng(seed); let dry=0;
-  while(!won(s)&&s.used<cap){ let best=null,n=0; for(let k=0;k<see*14&&n<see;k++){ const w=f.pick(words); if(w.length>6||w.length===3&&s.short<=0||w.length>4&&f()<(w.length-4)*.33) continue; const path=assign(s,w); if(!path) continue; n++; const q=clone(s); playWord(q,path,w,{rewards:false}); const v=won(q)?-1e3:cost(q); if(!best||v<best.v) best={v,w,path}; }
-    if(!best){ if(++dry>3){ crumble(s); dry=0; } else breeze(s,{a:words}); s.used++; continue; } dry=0; playWord(s,best.path,best.w); }
-  return won(s)?s.used:Infinity; }
-// m: words an ordinary player needs; s: words for three and two stars; t: seconds until the bird arrives
-export function tune(level,words,seed,secs,runs=7,see=8){ const r=Array.from({length:runs},(_,i)=>simulate(level,words,seed+i*7919,{see})).sort((a,b)=>a-b); const med=r[runs>>1]; if(!isFinite(r[runs-1])) return null; const a=Math.max(r[1],r[0]+1); return {...level,m:med,s:[a,Math.max(a+2,Math.ceil(med*1.3))],t:Math.round((med*secs+20)/5)*5}; }
+// A stand-in for a person: thinks of `see` words a turn that the letters on screen can make and plays the most useful one. Goes for the treasure
+// first, then uses up letters until three stars. Returns the words that took, and how many of them brought the worm home.
+export function simulate(level,words,seed,{see=8,cap=90}={}){ const s=newState(level,seed), f=rng(seed); let home=0;
+  for(;;){ if(won(s)&&!home) home=s.used; if(starsFor(s)===3) return {n:s.used,home}; if(s.used>=cap) break; let best=null,n=0;
+    for(let k=0;k<see*14&&n<see;k++){ const w=f.pick(words); if(w.length>6||w.length===3&&s.short<=0||w.length>4&&f()<(w.length-4)*.33) continue; const path=assign(s,w); if(!path) continue; n++; const q=clone(s); playWord(q,path,w,{rewards:false}); const v=worthOf(q); if(!best||v<best.v) best={v,w,path}; }
+    if(!best) for(const w of words) if(w.length>3||s.short>0){ const path=assign(s,w); if(path){ best={w,path}; break; } }
+    if(best) playWord(s,best.path,best.w); else if(!breeze(s,{a:words})){ if(won(s)) break; crumble(s); s.used++; } }
+  return {n:Infinity,home:home||Infinity}; }
+const mid=a=>a.sort((x,y)=>x-y)[a.length>>1];
+const runs=(l,words,seed,n,see)=>Array.from({length:n},(_,i)=>simulate(l,words,seed+i*7919,{see}));
+// m: words an ordinary player needs for three stars; t: seconds until the bird arrives, enough for that
+export function tune(level,words,seed,secs,n=7,see=8){ const r=runs(level,words,seed,n,see); if(r.some(x=>!isFinite(x.n))) return null; const m=mid(r.map(x=>x.n)); return {...level,m,t:Math.max(120,Math.min(600,Math.round((m*secs+20)/5)*5))}; }
 
 // The same level with its letters somewhere else, for playing it again. Whole columns trade places, then the letters do, but only within
 // the first screen, the rows just below it, and the rest: so the bonus word stays as far down as it was.
@@ -53,13 +58,13 @@ export function scramble(level,seed){ const f=rng(seed*7919+13), mix=a=>{ for(le
     for(const band of [all.filter(q=>q.r>=lo),all.filter(q=>q.r<lo&&q.r>=lo-6),all.filter(q=>q.r<lo-6)]) for(const set of [band.filter(q=>q.t.t===''),band.filter(q=>q.t.ch.length===1)]){ const ch=mix(set.map(q=>q.t.ch)); set.forEach((q,i)=>{ q.t.ch=ch[i]; }); }
     const l={...level,b:encodeCols(cols),p}; if(l.b!==level.b&&(!l.k||(deep?deepWord(l)&&assign(newState(l),l.k,{rows:[0,99]}):assign(newState(l),l.k)))) return l; }
   return level; }
-// Is this layout as fair as the one the level was tuned on? Three stars within reach, and an ordinary player gets there in time.
-export function fair(l,words,seed,runs=7,see=8){ const r=Array.from({length:runs},(_,i)=>simulate(l,words,seed+i*7919,{see})).sort((a,b)=>a-b); return isFinite(r[runs-1])&&r[0]<=l.s[0]&&r[runs>>1]<=Math.max(l.m+1,l.m*1.25)&&r[runs>>1]*14<=l.t; }
+// Is this layout as fair as the one the level was tuned on? An ordinary player always gets three stars, and in time.
+export function fair(l,words,seed,n=7,see=8){ const r=runs(l,words,seed,n,see); if(r.some(x=>!isFinite(x.n))) return false; const m=mid(r.map(x=>x.n)); return m<=Math.max(l.m+1,l.m*1.25)&&m*14<=l.t; }
 
 // how deep each level goes: always taller than the screen, and deeper as the game goes on. The very first is an introduction: a screenful and a short scroll
 export function plan(n){ // difficulty for campaign level n (0-based): climbs across the game, breathes inside each layer
   const r=Math.floor(n/PER), i=n%PER, R=REGIONS[r], f=rng(n*31+7); const big=(i+1)%10===0, rest=(i+1)%10===1; const g=n/(20*PER);
-  let w=r===0&&i<12?5:f.pick(r<3?[5,6,6]:[5,6,6,7,7]); let d=!n?11:n<10?14+Math.round(n*.6):Math.round(20+Math.min(1,i/40)*4+r*.75+(big?6:0)-(rest?2:0)+f()*3);
+  let w=r===0&&i<12?5:f.pick(r<3?[5,6,6]:[5,6,6,7,7]); let d=!n?11:n<10?14+Math.round(n*.3):Math.round(17+Math.min(1,i/40)*3+r*.35+(big?4:0)-(rest?1:0)+f()*2);
   let mix=R.mix; // after its opening levels a layer borrows from the ones above it
   if(n<4) mix=''; else if(r>1&&i>=12&&f()<.65){ const pool=[...new Set(REGIONS.slice(1,r).map(x=>x.mix).join(''))].filter(c=>!mix.includes(c)&&!'dkl'.includes(c)); for(let k=0;k<(i>30?2:1)&&pool.length;k++) mix+=pool.splice(f.int(pool.length),1)[0]; }
   if(r===19){ const all=[...'aehiRscuwp2'].sort(()=>f()-.5).slice(0,4+(i>25)); mix='d'+all.join('')+(f()<.3?'kl':''); }

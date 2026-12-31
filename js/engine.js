@@ -55,8 +55,13 @@ export function decodeCols(s){ return s.split('/').map(c=>{ const out=[]; let i=
 export function newState(level, seed=1){
   let id=1; const cols=decodeCols(level.b).map(c=>c.map(t=>t&&({...t,id:id++}))), H=cols[0].length;
   return { v:2, cols, w:cols.length, pips:level.p.map(p=>Array.isArray(p)?{c:p[0],r:p[1],done:false}:{c:p,r:H,done:false}), short:level.h??5, used:0, need:cols.flat().filter(t=>t?.t==='a').length, got:0,
-    creep:!!level.c, key:level.k||'', keyDone:false, score:0, dew:0, seed, id, h0:H, best:'' };
+    creep:!!level.c, key:level.k||'', keyDone:false, score:0, dew:0, seed, id, h0:H, best:'', all:cols.flat().filter(isLetter).length, out:0 };
 }
+// the aim: use up the letters. all: how many the board began with; out: how many words and bombs have cleared. Rocks and ledges are not letters
+const isLetter=t=>!!t&&t.t!=='r'&&t.t!=='g';
+export const share=s=>s.all?Math.floor(100*s.out/s.all):100;
+export const HALF=50, MOST=75, SWEEP=95; // per cent used for two and for three stars; one star for reaching the treasure
+export const starsFor=s=>!won(s)?0:share(s)>=MOST?3:share(s)>=HALF?2:1;
 export const height=s=>s.cols[0].length;
 export const clone=s=>({...s,cols:s.cols.map(c=>c.map(t=>t&&({...t}))),pips:s.pips.map(p=>({...p}))});
 export const active=s=>s.pips.filter(p=>!p.done);
@@ -76,7 +81,9 @@ export function judge(s,path,lex,prefer){ if(!legalPath(s,path)) return {why:'pa
 const rnd=s=>{ const f=rng(s.seed); const v=f(); s.seed=f.state()>>>0; return v; };
 const wordScore=(s,path,word)=>{ let v=0; for(const ch of word) v+=VAL[ch]; return v*word.length; };
 
-const open=(s,c,r)=>c>=0&&c<s.w&&(r===height(s)?!s.trim:r>=0&&r<height(s)&&!s.cols[c][r]);
+// whoever lives in the gap under a ledge fills one square, the lowest of the gap. The worm cannot share it, only go past or over
+export function lodger(s,c,r){ const col=s.cols[c]; if(!col||r<0||r>=col.length||col[r]||r>0&&!col[r-1]) return false; let k=r+1; while(k<col.length&&!col[k]) k++; return col[k]?.t==='g'; }
+const open=(s,c,r)=>c>=0&&c<s.w&&(r===height(s)?!s.trim:r>=0&&r<height(s)&&!s.cols[c][r]&&!lodger(s,c,r));
 // where the worm can go from where it stands: along level ground and down every drop on the way. null if nowhere lower
 export function route(s,p){ const from=new Map([[p.c*1e4+p.r,null]]), q=[[p.c,p.r]]; let best=q[0];
   for(let i=0;i<q.length;i++){ const [c,r]=q[i]; if(r<best[1]) best=q[i]; const ways=r>0&&open(s,c,r-1)?[[c,r-1]]:[[c-1,r],[c+1,r]]; for(const [C,R] of ways){ const k=C*1e4+R; if(!open(s,C,R)||from.has(k)) continue; from.set(k,[c,r]); q.push([C,R]); } }
@@ -96,10 +103,10 @@ function settle(s,ev=[]){ const H=height(s), was=new Map, start=s.pips.map(p=>[[
     s.cols.forEach((col,c)=>{ const all=[], cuts=[]; col.forEach((t,r)=>{ if(t?.t==='g') cuts.push(r); }); cuts.push(H); let lo=0; // each stretch between ledges packs down by itself
       for(const hi of cuts){ const out=[], mine=s.pips.map((p,i)=>[p,i]).filter(([p])=>!p.done&&p.c===c&&p.r>=lo&&(p.r<hi||hi===H)), to=(p,i,r)=>{ while(p.r>r) start[i].push([c,--p.r]); }; let top=-1; for(let r=lo;r<hi;r++) if(col[r]) top=r;
         const held=mine.filter(([p])=>p.r<top), rows=held.map(([p])=>p.r); for(let r=lo;r<hi;r++){ if(col[r]) out.push(col[r]); else if(rows.includes(r)){ held.forEach(([p,i],k)=>{ if(rows[k]===r) to(p,i,lo+out.length); }); out.push(null); } }
-        for(const [p,i] of mine) if(!held.some(([q])=>q===p)) to(p,i,lo+out.length); while(out.length<hi-lo) out.push(null); all.push(...out); if(hi<H) all.push(col[hi]); lo=hi+1; } s.cols[c]=all; });
+        for(const [p,i] of mine) if(!held.some(([q])=>q===p)) to(p,i,lo+out.length+(hi<H?1:0)); /* above whoever lives under this ledge */ while(out.length<hi-lo) out.push(null); all.push(...out); if(hi<H) all.push(col[hi]); lo=hi+1; } s.cols[c]=all; });
     s.pips.forEach((p,i)=>{ if(p.done) return; const path=route(s,p); if(path){ start[i].push(...path.slice(1)); [p.c,p.r]=path.at(-1); more=true; } if(p.r===0){ p.done=true; start[i].push([p.c,-1]); more=true; } }); }
   s.pips.forEach((p,i)=>{ const path=start[i]; if(path.length>1) ev.push({k:'move',pip:i,path,home:p.done,drop:path[0][1]-Math.max(0,path.at(-1)[1])}); });
-  for(const [c,r,g] of ledges(s)) if(!g.met&&s.pips.some((p,i)=>{ const at=[...start[i]]; if(!p.done){ const [a,b]=ledge(s,p); for(let x=a;x<=b;x++) at.push([x,p.r]); } return at.some(([x,y])=>x===c&&y<r&&y>=floor(s,c,r)); })){ g.met=1; s.dew+=HOME_COINS; ev.push({k:'meet',id:g.id,c,r:r-1}); }
+  for(const [c,r,g] of ledges(s)) if(!g.met&&s.pips.some((p,i)=>{ const at=[...start[i]]; if(!p.done){ const [a,b]=ledge(s,p); for(let x=a;x<=b;x++) at.push([x,p.r]); } const f=floor(s,c,r); return f<r&&at.some(([x,y])=>x===c?y===f+1&&y<r:Math.abs(x-c)===1&&y===f); })){ g.met=1; s.dew+=HOME_COINS; ev.push({k:'meet',id:g.id,c,r:r-1}); }
   s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(t&&was.get(t.id)!==r) ev.push({k:'fall',id:t.id,c,from:was.get(t.id),to:r}); })); return ev; }
 // digs saved before tiles fell: close the gaps
 export function steady(s){ if(!won(s)) settle(s); return s; }
@@ -111,21 +118,23 @@ export function blast(s,path){ const at=(c,r)=>r>=0?s.cols[c]?.[r]:null, seen=ne
 function clearCells(s,path,ev,{byWord=true}={}){
   const cell=(c,r)=>c>=0&&c<s.w&&r>=0?s.cols[c][r]||undefined:undefined;
   const gone=new Map, q=[]; const kill=(c,r,why)=>{ const t=cell(c,r); if(!t||gone.has(t.id)) return; gone.set(t.id,{c,r,t,why}); q.push([c,r,t]); };
+  if(won(s)) for(const [c,r] of ledges(s)) kill(c,r,'crack'); // ledges stay whatever is spelled beside them, bombs aside; once the worm is home they let their bricks down to be used
   for(const [c,r] of path){ const t=cell(c,r); if(byWord&&t.t==='i'){ t.t=''; ev.push({k:'thaw',id:t.id,c,r}); } else kill(c,r,'word'); }
   while(q.length){ const [c,r,t]=q.shift();
     if(t.t==='p'){ ev.push({k:'pop',c,r}); for(let x=-1;x<2;x++) for(let y=-1;y<2;y++) kill(c+x,r+y,'blast'); } }
   const hit=new Set; let thorns=0;
   for(const {c,r,t} of [...gone.values()]){ if(t.t==='h') thorns++;
     for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){ const n=cell(c+x,r+y); if(!n||gone.has(n.id)||hit.has(n.id)) continue; const at={id:n.id,c:c+x,r:r+y};
-      if(n.t==='r'||n.t==='g'){ hit.add(n.id); if(n.t==='g'?n.hurt:--n.n<=0) gone.set(n.id,{c:c+x,r:r+y,t:n,why:'crack'}); else { if(n.t==='g') n.hurt=1; ev.push({k:'crack',...at}); } }
+      if(n.t==='r'){ hit.add(n.id); if(--n.n<=0) gone.set(n.id,{c:c+x,r:r+y,t:n,why:'crack'}); else ev.push({k:'crack',...at}); }
       else if(n.t==='h'){ hit.add(n.id); n.t=''; thorns++; ev.push({k:'free',...at}); }
       else if(n.t==='c'){ hit.add(n.id); n.t=''; ev.push({k:'reveal',...at}); } } }
-  let key=false; for(const g of gone.values()){ if(g.t.t==='k') key=true; if(g.t.t==='a') s.got++; if(g.t.t==='d') s.dew+=3; ev.push({k:'gone',...g}); }
+  let key=false; for(const g of gone.values()){ if(g.t.t==='k') key=true; if(g.t.t==='a') s.got++; if(g.t.t==='d') s.dew+=3; if(isLetter(g.t)) s.out++; ev.push({k:'gone',...g}); }
   for(const g of gone.values()) s.cols[g.c][g.r]=null;
   if(key) for(const col of s.cols) for(const t of col) if(t?.t==='l'){ t.t=''; ev.push({k:'unlock',id:t.id}); }
   settle(s,ev); return {thorns,n:gone.size};
 }
 
+export const LONG={5:1,6:2,7:4}; // coins for long words. Each also gives a 3-letter word back
 export function playWord(s,path,word,{rewards=true}={}){
   const ev=[]; const last=path[path.length-1]; const hadRune=path.some(([c,r])=>s.cols[c][r].t==='u');
   const pts=wordScore(s,path,word); s.score+=pts; s.used++; if(word.length===3) s.short--; if(word.length>s.best.length) s.best=word;
@@ -139,10 +148,10 @@ export function playWord(s,path,word,{rewards=true}={}){
   if(s.creep&&!thorns&&!won(s)){ const opts=[]; s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(t?.t==='h') for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){ const n=s.cols[c+x]?.[r+y]; if(n&&n.t==='') opts.push(n); } }));
     if(opts.length){ const n=opts[Math.floor(rnd(s)*opts.length)]; n.t='h'; ev.push({k:'creep',id:n.id}); } }
   // long words plant a helper on a plain tile close to a pip
-  const len=word.length; if(rewards&&len>=5&&!won(s)){ const a=active(s)[0], [c0,r0]=a?[a.c,a.r-2]:last; const o=[];
+  const len=word.length; if(rewards&&len>=5){ s.dew+=LONG[Math.min(7,len)]; const a=active(s)[0], [c0,r0]=a?[a.c,a.r-2]:last; const o=[];
     s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(t&&t.t==='') o.push([Math.abs(c-c0)+Math.abs(r-r0)+rnd(s)*1.5,t]); })); o.sort((x,y)=>x[0]-y[0]);
     if(o.length){ const t=o[Math.min(1,o.length-1)][1]; const kind=len>=7?'w':'p'; t.t=kind; if(kind==='w') t.ch='?'; ev.push({k:'gift',id:t.id,kind}); }
-    if(len>=7){ s.short++; ev.push({k:'extra',n:1}); } }
+    s.short++; ev.push({k:'extra',n:1}); }
   return ev;
 }
 export function dig(s,c,r){ const ev=[]; clearCells(s,[[c,r]],ev,{byWord:false}); return ev; }
@@ -152,8 +161,9 @@ export function boom(s,c,r){ const ev=[{k:'pop',c,r}],o=[]; for(let x=-1;x<2;x++
 const weight=t=>!t?0:t.t==='r'?2+t.n:t.t==='i'||!selectable(t)?3:2;
 // what it takes to get a worm home by way of each column: the tiles in the way, plus the tiles under it once there
 function dist(s,p){ const N=s.cols.map((col,c)=>{ const w=[]; col.forEach((t,r)=>{ if(t&&(c!==p.c||r<p.r)) w.push(weight(t)); }); w.sort((a,b)=>a-b); return w; }), sum=(a,n=a.length)=>{ let v=0; for(let i=0;i<n;i++) v+=a[i]; return v; }, T=[]; T[p.c]=sum(N[p.c]);
-  for(const d of [-1,1]) for(let c=p.c+d,r=p.r,v=0;c>=0&&c<s.w;c+=d){ const n=N[c].length,k=Math.max(0,n-r); T[c]=v+sum(N[c]); v+=sum(N[c],k); r=Math.min(r,n); } return T; }
-// how good a position is (lower is better): ground still to dig, plus goals left
+  for(const d of [-1,1]) for(let c=p.c+d,r=p.r,v=0;c>=0&&c<s.w;c+=d){ const n=N[c].length,k=Math.max(0,n-r); T[c]=v+sum(N[c]); v+=sum(N[c],k); r=Math.min(r,n); } s.cols.forEach((col,c)=>{ if(col.some(t=>t?.t==='g')) T[c]+=60; }); return T; } // no way down past a ledge or the one living under it
+// how good a position is (lower is better): ground still to dig, plus goals left; once home, letters left over
+export const worthOf=s=>won(s)?-1e3-s.out:cost(s);
 export function cost(s){ let v=0; for(const p of active(s)){ const T=dist(s,p); v+=Math.min(...T)*1.5+T.reduce((a,b)=>a+b)/s.w*.15; } v+=(s.need-s.got)*9; if(s.need>s.got) for(const col of s.cols) for(const t of col) if(t&&(t.t==='h'||t.t==='l'||t.t==='i')) v+=.2; return v; }
 // how much each tile helps: 0 is right under the worm, or in the column that is its best way down
 function worth(s){ const w=s.w,P=new Float32Array(w*height(s)).fill(99); for(const p of active(s)){ const T=dist(s,p),best=Math.min(...T); s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t) return; const n=c+r*w; P[n]=Math.min(P[n],c===p.c&&r>p.r?20:(T[c]-best)*.6+Math.abs(c-p.c)*.3+Math.abs(p.r-1-r)*.03); })); }
@@ -166,10 +176,10 @@ function take(by,word,partial){ const used={}, out=[]; const go=i=>{ if(i>=word.
 // picks tiles that spell a word, choosing the ones that help the worm most; null if it cannot be made
 export function assign(s,word,o={}){ return take(pool(s,o),word,o.partial)?.map(q=>[q.c,q.r])||null; }
 // swaps letters for better-placed twins (the same letter elsewhere) as long as that gets the worm further
-export function improve(s,path,word,rows){ const by=pool(s,{rows}), val=p=>{ const z=clone(s); playWord(z,p,word,{rewards:false}); return won(z)?-1e3:cost(z); }; let best=path,v=val(path); for(let n=0,more=true;more&&n<3;n++){ more=false; for(let i=0;i<path.length;i++) for(const q of (by[s.cols[best[i][0]][best[i][1]].ch]||[]).slice(0,6)){ if(q.u&&word.length<5||best.some(([c,r])=>c===q.c&&r===q.r)) continue; const p=best.slice(); p[i]=[q.c,q.r]; const w=val(p); if(w<v){ v=w; best=p; more=true; } } } return best; }
+export function improve(s,path,word,rows){ const by=pool(s,{rows}), val=p=>{ const z=clone(s); playWord(z,p,word,{rewards:false}); return worthOf(z); }; let best=path,v=val(path); for(let n=0,more=true;more&&n<3;n++){ more=false; for(let i=0;i<path.length;i++) for(const q of (by[s.cols[best[i][0]][best[i][1]].ch]||[]).slice(0,6)){ if(q.u&&word.length<5||best.some(([c,r])=>c===q.c&&r===q.r)) continue; const p=best.slice(); p[i]=[q.c,q.r]; const w=val(p); if(w<v){ v=w; best=p; more=true; } } } return best; }
 export function hasWord(s,lex,rows){ const by=pool(s,{rows}); return lex.a.some(w=>(w.length>3||s.short>0)&&take(by,w)); }
-export function bestWord(s,lex,{rows,max=7,min=3,list=lex.a,keep=26}={}){ const by=pool(s,{rows}), top=[]; for(const w of list){ if(w.length>max||w.length<min||w.length===3&&s.short<=0) continue; const q=take(by,w); if(!q) continue; let v=0; for(const x of q) v-=Math.max(0,6-x.v); if(top.length<keep||v<top.at(-1)[0]){ top.push([v,w,q]); top.sort((a,b)=>a[0]-b[0]); if(top.length>keep) top.pop(); } }
-  let best=null; for(const [,w,q] of top){ const path=q.map(x=>[x.c,x.r]), z=clone(s); playWord(z,path,w,{rewards:false}); const v=won(z)?-1e3:cost(z); if(!best||v<best.v) best={v,word:w,path}; } if(best) best.path=improve(s,best.path,best.word,rows); return best; }
+export function bestWord(s,lex,{rows,max=7,min=3,list=lex.a,keep=26}={}){ const by=pool(s,{rows}), top=[], home=won(s); for(const w of list){ if(w.length>max||w.length<min||w.length===3&&s.short<=0) continue; const q=take(by,w); if(!q) continue; let v=0; if(home) v=-w.length; else for(const x of q) v-=Math.max(0,6-x.v); if(top.length<keep||v<top.at(-1)[0]){ top.push([v,w,q]); top.sort((a,b)=>a[0]-b[0]); if(top.length>keep) top.pop(); } }
+  let best=null; for(const [,w,q] of top){ const path=q.map(x=>[x.c,x.r]), z=clone(s); playWord(z,path,w,{rewards:false}); const v=worthOf(z); if(!best||v<best.v) best={v,word:w,path}; } if(best) best.path=improve(s,best.path,best.word,rows); return best; }
 
 /* ---------- letters ---------- */
 const BAG='eeeeeeeeeeeaaaaaaaaiiiiiiioooooouuuurrrrrrrttttttnnnnnnsssssslllllddddcccmmmpppggghhbbyyffwwkkv';
@@ -179,6 +189,9 @@ export function letter(f){ return f()<.015?f.pick(RARE):f.pick(BAG); }
 export function breeze(s,lex,rows=view(s)){ const f=rng(Math.floor(rnd(s)*4294967295)), cells=[];
   for(const col of s.cols) col.forEach((t,r)=>{ if(t&&selectable(t)&&r>=rows[0]&&r<=rows[1]&&t.t!=='w'&&t.t!=='s') cells.push(t); });
   for(let k=0;k<40;k++){ for(const t of cells) t.ch=letter(f); if(hasWord(s,lex,rows)) return true; } return false; }
+// the brick below the worm; if it stands on a neighbour, one beside it
+const under=(s,p)=>{ if(s.cols[p.c][p.r-1]) return [p.c,p.r-1]; const n=c=>s.cols[c].filter(Boolean).length, side=[p.c+1,p.c-1].filter(c=>s.cols[c]?.[p.r]||s.cols[c]?.[p.r-1]).sort((a,b)=>n(a)-n(b))[0]; if(side!==undefined) return [side,s.cols[side][p.r]?p.r:p.r-1]; return [p.c,Math.max(0,p.r-2)]; };
 // last resort when no word can be made at all: the ground gives way under the worm
-export function crumble(s){ const a=active(s)[0]; if(a&&a.r>0) return dig(s,a.c,a.r-1); // worms are home, gems are left
+export function crumble(s){ const a=active(s)[0]; const n=s.out, ev=a&&a.r>0?dig(s,...under(s,a)):gemDig(s); s.out=n; return ev; } // what falls away by itself has not been used
+function gemDig(s){ // worms are home, gems are left
   for(let c=0;c<s.w;c++) for(let r=height(s)-1;r>=0;r--) if(s.cols[c][r]?.t==='a') return dig(s,c,r); return []; }
