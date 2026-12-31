@@ -104,8 +104,8 @@ function settle(s,ev=[]){ const H=height(s), was=new Map, start=s.pips.map(p=>[[
 // digs saved before tiles fell: close the gaps
 export function steady(s){ if(!won(s)) settle(s); return s; }
 
-// the squares the bombs and dynamite in this word would take with them, chains included
-export function blast(s,path){ const at=(c,r)=>r>=0?s.cols[c]?.[r]:null, seen=new Set(path.map(p=>p+'')), q=[...path], out=[]; while(q.length){ const [c,r]=q.shift(), t=at(c,r)?.t, hit=t==='p'?[-1,0,1].flatMap(x=>[-1,0,1].map(y=>[c+x,r+y])):t==='t'?[1,2,3,4].map(y=>[c,r-y]):[]; for(const p of hit) if(at(...p)&&!seen.has(p+'')){ seen.add(p+''); q.push(p); out.push(p); } } return out; }
+// the squares the bombs in this word would take with them, chains included
+export function blast(s,path){ const at=(c,r)=>r>=0?s.cols[c]?.[r]:null, seen=new Set(path.map(p=>p+'')), q=[...path], out=[]; while(q.length){ const [c,r]=q.shift(), t=at(c,r)?.t, hit=t==='p'?[-1,0,1].flatMap(x=>[-1,0,1].map(y=>[c+x,r+y])):[]; for(const p of hit) if(at(...p)&&!seen.has(p+'')){ seen.add(p+''); q.push(p); out.push(p); } } return out; }
 
 // Removes the given cells plus whatever they set off. Mutates s, returns events.
 function clearCells(s,path,ev,{byWord=true}={}){
@@ -113,8 +113,7 @@ function clearCells(s,path,ev,{byWord=true}={}){
   const gone=new Map, q=[]; const kill=(c,r,why)=>{ const t=cell(c,r); if(!t||gone.has(t.id)) return; gone.set(t.id,{c,r,t,why}); q.push([c,r,t]); };
   for(const [c,r] of path){ const t=cell(c,r); if(byWord&&t.t==='i'){ t.t=''; ev.push({k:'thaw',id:t.id,c,r}); } else kill(c,r,'word'); }
   while(q.length){ const [c,r,t]=q.shift();
-    if(t.t==='p'){ ev.push({k:'pop',c,r}); for(let x=-1;x<2;x++) for(let y=-1;y<2;y++) kill(c+x,r+y,'blast'); }
-    if(t.t==='t'){ ev.push({k:'root',c,r}); for(let y=1;y<5;y++) kill(c,r-y,'blast'); } }
+    if(t.t==='p'){ ev.push({k:'pop',c,r}); for(let x=-1;x<2;x++) for(let y=-1;y<2;y++) kill(c+x,r+y,'blast'); } }
   const hit=new Set; let thorns=0;
   for(const {c,r,t} of [...gone.values()]){ if(t.t==='h') thorns++;
     for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){ const n=cell(c+x,r+y); if(!n||gone.has(n.id)||hit.has(n.id)) continue; const at={id:n.id,c:c+x,r:r+y};
@@ -142,7 +141,7 @@ export function playWord(s,path,word,{rewards=true}={}){
   // long words plant a helper on a plain tile close to a pip
   const len=word.length; if(rewards&&len>=5&&!won(s)){ const a=active(s)[0], [c0,r0]=a?[a.c,a.r-2]:last; const o=[];
     s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(t&&t.t==='') o.push([Math.abs(c-c0)+Math.abs(r-r0)+rnd(s)*1.5,t]); })); o.sort((x,y)=>x[0]-y[0]);
-    if(o.length){ const t=o[Math.min(1,o.length-1)][1]; const kind=len>=7?'w':len===6?'t':'p'; t.t=kind; if(kind==='w') t.ch='?'; ev.push({k:'gift',id:t.id,kind}); }
+    if(o.length){ const t=o[Math.min(1,o.length-1)][1]; const kind=len>=7?'w':'p'; t.t=kind; if(kind==='w') t.ch='?'; ev.push({k:'gift',id:t.id,kind}); }
     if(len>=7){ s.short++; ev.push({k:'extra',n:1}); } }
   return ev;
 }
@@ -158,7 +157,7 @@ function dist(s,p){ const N=s.cols.map((col,c)=>{ const w=[]; col.forEach((t,r)=
 export function cost(s){ let v=0; for(const p of active(s)){ const T=dist(s,p); v+=Math.min(...T)*1.5+T.reduce((a,b)=>a+b)/s.w*.15; } v+=(s.need-s.got)*9; if(s.need>s.got) for(const col of s.cols) for(const t of col) if(t&&(t.t==='h'||t.t==='l'||t.t==='i')) v+=.2; return v; }
 // how much each tile helps: 0 is right under the worm, or in the column that is its best way down
 function worth(s){ const w=s.w,P=new Float32Array(w*height(s)).fill(99); for(const p of active(s)){ const T=dist(s,p),best=Math.min(...T); s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t) return; const n=c+r*w; P[n]=Math.min(P[n],c===p.c&&r>p.r?20:(T[c]-best)*.6+Math.abs(c-p.c)*.3+Math.abs(p.r-1-r)*.03); })); }
-  s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t) return; const n=c+r*w; if(t.t==='a') P[n]=Math.min(P[n],1); if(t.t==='k') P[n]=Math.min(P[n],3); if(t.t==='p'||t.t==='t') P[n]=Math.min(P[n]*.6,P[n]); if(t.t==='w') P[n]+=5; })); return P; }
+  s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t) return; const n=c+r*w; if(t.t==='a') P[n]=Math.min(P[n],1); if(t.t==='k') P[n]=Math.min(P[n],3); if(t.t==='p') P[n]=Math.min(P[n]*.6,P[n]); if(t.t==='w') P[n]+=5; })); return P; }
 function pool(s,{rows=view(s),loose}={}){ const P=worth(s),by={}; s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(!t||r<rows[0]||r>rows[1]||!(selectable(t)||loose&&t.t!=='r'&&t.t!=='g')) return; (by[t.ch]??=[]).push({c,r,u:t.t==='u',v:P[c+r*s.w]}); })); for(const k in by) by[k].sort((a,b)=>a.v-b.v); return by; }
 const DG=new Set(DIGRAPHS);
 function take(by,word,partial){ const used={}, out=[]; const go=i=>{ if(i>=word.length) return true; const o=[]; const add=(k,n)=>{ const q=by[k]?.[used[k]||0]; if(q&&(!q.u||word.length>4||partial)) o.push([q.v+(k==='?'?8:0)-(n>1?1:0),k,n,q]); }; add(word[i],1); for(const n of [2,3]){ const k=word.substr(i,n); if(k.length===n&&DG.has(k)) add(k,n); } add('?',1);
