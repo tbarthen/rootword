@@ -55,7 +55,7 @@ export function decodeCols(s){ return s.split('/').map(c=>{ const out=[]; let i=
 export function newState(level, seed=1){
   let id=1; const cols=decodeCols(level.b).map(c=>c.map(t=>t&&({...t,id:id++}))), H=cols[0].length;
   return { v:2, cols, w:cols.length, pips:level.p.map(p=>Array.isArray(p)?{c:p[0],r:p[1],done:false}:{c:p,r:H,done:false}), short:level.h??5, used:0, need:cols.flat().filter(t=>t?.t==='a').length, got:0,
-    creep:!!level.c, deep:!!level.deep, key:level.k||'', keyDone:false, score:0, dew:0, seed, id, added:0, h0:H, best:'' };
+    creep:!!level.c, key:level.k||'', keyDone:false, score:0, dew:0, seed, id, h0:H, best:'' };
 }
 export const height=s=>s.cols[0].length;
 export const clone=s=>({...s,cols:s.cols.map(c=>c.map(t=>t&&({...t}))),pips:s.pips.map(p=>({...p}))});
@@ -97,7 +97,7 @@ function settle(s,ev=[]){ const H=height(s), was=new Map, start=s.pips.map(p=>[[
       for(const hi of cuts){ const out=[], mine=s.pips.map((p,i)=>[p,i]).filter(([p])=>!p.done&&p.c===c&&p.r>=lo&&(p.r<hi||hi===H)), to=(p,i,r)=>{ while(p.r>r) start[i].push([c,--p.r]); }; let top=-1; for(let r=lo;r<hi;r++) if(col[r]) top=r;
         const held=mine.filter(([p])=>p.r<top), rows=held.map(([p])=>p.r); for(let r=lo;r<hi;r++){ if(col[r]) out.push(col[r]); else if(rows.includes(r)){ held.forEach(([p,i],k)=>{ if(rows[k]===r) to(p,i,lo+out.length); }); out.push(null); } }
         for(const [p,i] of mine) if(!held.some(([q])=>q===p)) to(p,i,lo+out.length); while(out.length<hi-lo) out.push(null); all.push(...out); if(hi<H) all.push(col[hi]); lo=hi+1; } s.cols[c]=all; });
-    s.pips.forEach((p,i)=>{ if(p.done) return; const path=route(s,p); if(path){ start[i].push(...path.slice(1)); [p.c,p.r]=path.at(-1); more=true; } if(p.r===0&&!s.deep){ p.done=true; start[i].push([p.c,-1]); more=true; } }); }
+    s.pips.forEach((p,i)=>{ if(p.done) return; const path=route(s,p); if(path){ start[i].push(...path.slice(1)); [p.c,p.r]=path.at(-1); more=true; } if(p.r===0){ p.done=true; start[i].push([p.c,-1]); more=true; } }); }
   s.pips.forEach((p,i)=>{ const path=start[i]; if(path.length>1) ev.push({k:'move',pip:i,path,home:p.done,drop:path[0][1]-Math.max(0,path.at(-1)[1])}); });
   for(const [c,r,g] of ledges(s)) if(!g.met&&s.pips.some((p,i)=>{ const at=[...start[i]]; if(!p.done){ const [a,b]=ledge(s,p); for(let x=a;x<=b;x++) at.push([x,p.r]); } return at.some(([x,y])=>x===c&&y<r&&y>=floor(s,c,r)); })){ g.met=1; s.dew+=HOME_COINS; ev.push({k:'meet',id:g.id,c,r:r-1}); }
   s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(t&&was.get(t.id)!==r) ev.push({k:'fall',id:t.id,c,from:was.get(t.id),to:r}); })); return ev; }
@@ -182,7 +182,3 @@ export function breeze(s,lex,rows=view(s)){ const f=rng(Math.floor(rnd(s)*429496
 // last resort when no word can be made at all: the ground gives way under the worm
 export function crumble(s){ const a=active(s)[0]; if(a&&a.r>0) return dig(s,a.c,a.r-1); // worms are home, gems are left
   for(let c=0;c<s.w;c++) for(let r=height(s)-1;r>=0;r--) if(s.cols[c][r]?.t==='a') return dig(s,c,r); return []; }
-export function pushRows(s,rows){ // quests: new ground goes underneath. rows[0] is the lowest
-  s.cols=s.cols.map((col,c)=>[...rows.map(row=>row[c]&&({...row[c],id:s.id++})),...col]); for(const p of s.pips) p.r+=rows.length; s.added+=rows.length; }
-export function trimTop(s,keep){ const H=Math.max(...s.pips.map(p=>p.r))+keep; if(H<height(s)-8){ s.cols=s.cols.map(c=>c.slice(0,H)); s.trim=true; } }
-export const depth=s=>s.added+s.h0-Math.min(...s.pips.map(p=>p.r));

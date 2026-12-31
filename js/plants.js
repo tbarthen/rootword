@@ -1,4 +1,4 @@
-// 200 flowers for the garden, each drawn from a number.
+// 200 flowers, one for every five levels, each drawn from a number.
 import {rng} from './engine.js';
 const A=['Moon','Velvet','Winter','Copper','Night','Lantern','Marsh','Marble','Chalk','River','Raven','Honey','Shadow','Vellum','Ginger','Silver','Harbour','Bramble','Feather','Ember'];
 const B=['bell','crocus','daisy','fern','poppy','star','tulip','thistle','berry','lotus'];
