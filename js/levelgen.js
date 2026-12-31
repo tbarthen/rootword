@@ -37,14 +37,14 @@ export function buried(l,words,len,f){ const s=newState(l); return bury(s,words,
 export const deepWord=l=>!assign(newState(l),l.k,{rows:[newState(l).cols[0].length-TOP,99],loose:true});
 const pick3=(f,s)=>{ const a=[...s]; let o=''; while(o.length<3) o+=a.splice(f.int(a.length),1)[0]; return o; };
 
-// A stand-in for a person: thinks of `see` words a turn that the letters on screen can make and plays the most useful one. Goes for the treasure
-// first, then uses up letters until three stars. Returns the words that took, and how many of them brought the worm home.
-export function simulate(level,words,seed,{see=8,cap=90}={}){ const s=newState(level,seed), f=rng(seed); let home=0;
-  for(;;){ if(won(s)&&!home) home=s.used; if(starsFor(s)===3) return {n:s.used,home}; if(s.used>=cap) break; let best=null,n=0;
+// A stand-in for a person: thinks of `see` words a turn that the letters on screen can make and plays the most useful one. Uses up letters while
+// keeping the worm from dropping, until that is worth three stars, then goes for the treasure. Returns how many words that took
+export function simulate(level,words,seed,{see=8,cap=90}={}){ const s=newState(level,seed), f=rng(seed);
+  while(!won(s)&&s.used<cap){ let best=null,n=0;
     for(let k=0;k<see*14&&n<see;k++){ const w=f.pick(words); if(w.length>6||w.length===3&&s.short<=0||w.length>4&&f()<(w.length-4)*.33) continue; const path=assign(s,w); if(!path) continue; n++; const q=clone(s); playWord(q,path,w,{rewards:false}); const v=worthOf(q); if(!best||v<best.v) best={v,w,path}; }
     if(!best) for(const w of words) if(w.length>3||s.short>0){ const path=assign(s,w); if(path){ best={w,path}; break; } }
-    if(best) playWord(s,best.path,best.w); else if(!breeze(s,{a:words})){ if(won(s)) break; crumble(s); s.used++; } }
-  return {n:Infinity,home:home||Infinity}; }
+    if(best) playWord(s,best.path,best.w); else { if(!breeze(s,{a:words})) crumble(s); s.used++; } }
+  return {n:starsFor(s)===3?s.used:Infinity,home:won(s)?s.used:Infinity}; }
 const mid=a=>a.sort((x,y)=>x-y)[a.length>>1];
 const runs=(l,words,seed,n,see)=>Array.from({length:n},(_,i)=>simulate(l,words,seed+i*7919,{see}));
 // m: words an ordinary player needs for three stars; t: seconds until the bird arrives, enough for that

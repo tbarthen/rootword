@@ -142,7 +142,7 @@ textarea{width:100%;height:84px;border-radius:10px;border:var(--line);padding:10
 .grew{display:flex;align-items:center;justify-content:center;gap:12px;text-align:left}.grew .newplant{flex:none}.grew .newplant svg{width:52px;height:auto;display:block}@media(max-height:700px){.grew .newplant svg{width:34px}}@media(max-height:420px) and (min-aspect-ratio:1/1){.grew .newplant,#sheet .stars3:has(~.grew){display:none}}
 @media(max-height:800px){.stars3~#hero:has(~.grew){display:none}}
 .used{gap:6px}.gauge{position:relative;width:84px;margin-left:8px;height:11px;border-radius:6px;background:#4a2d1238;box-shadow:inset 0 0 0 1.5px #4a2d12}.gauge i{display:block;height:100%;border-radius:6px;background:linear-gradient(#9fd06a,#4c8a35);box-shadow:inset 0 0 0 1.5px #4a2d12;transition:width .4s}.gauge b{position:absolute;top:50%;transform:translate(-50%,-50%);display:flex}.goal .gauge b svg{width:20px!important;height:20px!important}.used em{font-style:normal}.rule li em{font-style:normal;font-size:clamp(14px,4.1vw,20px);letter-spacing:-.02em}
-.gauge b path{fill-opacity:1}#key .finish{background:linear-gradient(#5d9b4d,#2f6b34);color:#fff6de;font:800 19px/1 var(--fun);justify-content:center}
-@media(max-width:480px){#key.home button:first-child small{display:none}#hud .card:has(.gems) .ttl small,#hud .card:has(.gems) .used em{display:none}#hud .card:has(.gems) .gauge{width:78px}}
+.gauge b path{fill-opacity:1}
+@media(max-width:480px){#hud .card:has(.gems) .ttl small,#hud .card:has(.gems) .used em{display:none}#hud .card:has(.gems) .gauge{width:78px}}
 @media(max-width:374px){.used em{display:none}#hud .card:has(.gems) .gauge{width:72px}}
 @media(max-width:340px){#hud .gauge{width:62px}#hud .ttl b{font-size:14px;letter-spacing:0}#hud .card:has(.gems) .gauge{width:40px;margin-left:4px}#hud .card:has(.gems) .gauge b svg{width:14px!important;height:14px!important}#hud .card:has(.gems) .ttl b{font-size:13px}}
