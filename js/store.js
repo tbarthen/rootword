@@ -8,12 +8,13 @@ function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.v==
 export function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); return true; }catch{ return false; } }
 export function reset(){ S=fresh(); save(); }
 export const starOf=n=>+S.stars[n]||0;
-export function setStar(n,v){ if(v>starOf(n)) S.stars=S.stars.slice(0,n)+v+S.stars.slice(n+1); }
+// the stars are those of one game, the one that got furthest. The latest run over a board counts, better or worse (see RUN in main.js)
+export function setStar(n,v){ S.stars=S.stars.slice(0,n)+v+S.stars.slice(n+1); }
 export const totalStars=()=>{ let t=0; for(const c of S.stars) t+=+c; return t; };
 export const cleared=()=>{ let t=0; for(const c of S.stars) if(c!=='0') t++; return t; };
-// a level is open once at most two before it are still unbeaten, so nobody gets stuck for good
-export function openTo(){ let miss=0; for(let i=0;i<TOTAL;i++) if(S.stars[i]==='0'&&++miss>2) return i; return TOTAL-1; }
-export const nextLevel=()=>{ const i=S.stars.indexOf('0'); return i<0?TOTAL-1:i; };
+// how far that game got: the number of its furthest level. It goes on with the one after, and a new game may start anywhere up to there
+export const top=()=>S.stars.replace(/0+$/,'').length;
+export const openTo=()=>Math.min(top(),TOTAL-1), nextLevel=()=>top()%TOTAL;
 const sum=s=>{ let h=7; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0; return h.toString(36); };
 export function backup(){ const {cur,...d}=S; const b=btoa(unescape(encodeURIComponent(JSON.stringify(d)))); return `RW1.${sum(b)}.${b}`; }
 export function restore(code){ const [m,c,b]=code.replace(/\s+/g,'').split('.'); if(m!=='RW1'||!b||sum(b)!==c) return false; try{ const d=JSON.parse(decodeURIComponent(escape(atob(b)))); if(d.v!==1) return false; S=merge(d); save(); return true; }catch{ return false; } }
