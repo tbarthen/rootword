@@ -149,7 +149,11 @@ function finishTurn(){ if(!G||G.over) return; G.wait=false; const s=G.s, g=G; if
   if(!hasWord(s,common,board.rows())){ if(breeze(s,common,board.rows())){ board.apply(s,[]); AU.sfx.wind(); toast('No words left, so the letters got a shuffle.'); } else { board.apply(s,crumble(s)); toast('Nothing left to spell. The ground gives way.'); setTimeout(()=>G===g&&finishTurn(),600); } ST.save(); refresh(); } else if(coaching()) coach(); newTile(); }
 
 const cv=$('#cv'), playing=()=>screen==='game'&&G&&!G.over&&!G.wait;
-const tileAt=(x,y)=>{ const c=board.cellAt(x,y), [lo,hi]=board.rows(LETTER); return c&&c[1]>=lo&&c[1]<=hi?c:null; };
+// whatever letter can be seen can be tapped, also one that shows beside or between the cards at the top: only what a card hides is out of reach
+const cards=()=>[...document.querySelectorAll('#hud .card,#hud button,#key button')].map(e=>e.getBoundingClientRect()).filter(b=>b.width);
+const under=(R,x,y)=>R.some(b=>x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom);
+board.seen=()=>{ if(screen!=='game') return null; const R=cards(); return (x,y)=>y>0&&!under(R,x,y); };
+const tileAt=(x,y)=>{ const c=board.cellAt(x,y), [lo]=board.rows(LETTER); return c&&c[1]>=lo&&!under(cards(),x,y)?c:null; };
 // phones hand a touch that lands near a button to the button. Go by where the finger was: a letter there gets the tap, and no tool is spent
 const strayed=(e,x,y)=>e.target!==cv&&playing()&&sheet.hidden&&document.elementFromPoint(x,y)===cv&&!!tileAt(x,y);
 let onBoard=false; addEventListener('click',e=>{ if(onBoard&&e.isTrusted&&e.detail){ e.stopImmediatePropagation(); e.preventDefault(); } },true); // a tap that went to the board presses nothing else
