@@ -14,7 +14,7 @@ export function build(seed,o){ const f=rng(seed); const {w,d,twin,creep,mix,dens
   if(has('i')) place('i',cnt(.14)); if(has('h')) place('h',cnt(.1),under); if(has('c')) place('c',cnt(.14),under);
   if(has('l')&&has('k')){ place('l',cnt(.1),(x,y)=>y<cols[x].length-2); place('k',1,(x,y)=>y>=cols[x].length-5); }
   if(has('s')) place('s',cnt(.1)); if(has('e')) place('e',cnt(.08),(x,y)=>y>=cols[x].length-9); if(has('u')) place('u',cnt(.07));
-  if(has('w')) place('w',Math.min(3,cnt(.03))); if(has('p')) place('p',Math.min(4,cnt(.035))); if(has('d')) place('d',3+f.int(4));
+  if(has('w')) place('w',Math.min(3,cnt(.03))); if(has('p')) place('p',Math.min(4,cnt(.035)));
   for(const [, ,q] of cells) if(q.t!=='r'&&q.t!=='w') q.ch=letter(f);
   if(has('2')) for(const [, ,q] of cells) if(q.t===''&&f()<.09*dens+.03) q.ch=f.pick(DIGRAPHS);
   for(const [,y,q] of cells){ if(q.t==='s'){ const v='aeiou', c='rtnsldcm'; q.alt=f()<.5?pick3(f,v):pick3(f,c); q.ch=q.alt[0]; } if(q.t==='e') q.n=5+f.int(4)+Math.floor((d-y)/2.5); if(q.t==='w') q.ch='?'; }
@@ -66,7 +66,7 @@ export function plan(n){ // difficulty for campaign level n (0-based): climbs ac
   const r=Math.floor(n/PER), i=n%PER, R=REGIONS[r], f=rng(n*31+7); const big=(i+1)%10===0, rest=(i+1)%10===1; const g=n/(20*PER);
   let w=r===0&&i<12?5:f.pick(r<3?[5,6,6]:[5,6,6,7,7]); let d=!n?11:n<10?14+Math.round(n*.3):Math.round(17+Math.min(1,i/40)*3+r*.35+(big?4:0)-(rest?1:0)+f()*2);
   let mix=R.mix; // after its opening levels a layer borrows from the ones above it
-  if(n<4) mix=''; else if(r>1&&i>=12&&f()<.65){ const pool=[...new Set(REGIONS.slice(1,r).map(x=>x.mix).join(''))].filter(c=>!mix.includes(c)&&!'dkl'.includes(c)); for(let k=0;k<(i>30?2:1)&&pool.length;k++) mix+=pool.splice(f.int(pool.length),1)[0]; }
-  if(r===19){ const all=[...'aehiRscuwp2'].sort(()=>f()-.5).slice(0,4+(i>25)); mix='d'+all.join('')+(f()<.3?'kl':''); }
+  if(n<4) mix=''; else if(r>1&&i>=12&&f()<.65){ const pool=[...new Set(REGIONS.slice(1,r).map(x=>x.mix).join(''))].filter(c=>!mix.includes(c)&&!'kl'.includes(c)); for(let k=0;k<(i>30?2:1)&&pool.length;k++) mix+=pool.splice(f.int(pool.length),1)[0]; }
+  if(r===19){ const all=[...'aehiRscuwp2'].sort(()=>f()-.5).slice(0,4+(i>25)); mix=all.join('')+(f()<.3?'kl':''); }
   const twin=R.twin?(r===8||f()<.5):r>9&&f()<.12;
   return {w,d,mix,twin,creep:!!R.creep&&mix.includes('h')||(r>13&&mix.includes('h')&&f()<.4),dens:.6+.4*Math.min(1,i/35)+g*.35,short:n<5?6:Math.max(2,5-Math.floor(g*2.5)-(big?1:0)),secs:(n<10?28:22-g*7)+(rest?2:0)-(big?1:0)}; }

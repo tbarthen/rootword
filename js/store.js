@@ -1,9 +1,9 @@
 // Progress lives in this browser only. A backup code moves it between devices.
 import {TOTAL} from './regions.js';
 const KEY='rootword.save.v1';
-const fresh=()=>({v:1,rules:2,looks:2,stars:'0'.repeat(TOTAL),best:{},dew:60,tools:{hint:5,trowel:2,breeze:2,rain:2},coats:[0],coat:0,seen:{},fails:{},tries:{},ach:{},roots:{},st:{words:0,letters:0,longest:'',len5:0,len6:0,len7:0,tiles:0,amber:0,rocks:0,wins:0,plays:0,time:0,pops:0,bestWord:0},set:{sfx:true,music:true,haptics:true,calm:false,relaxed:false}});
+const fresh=()=>({v:1,rules:2,looks:2,stars:'0'.repeat(TOTAL),best:{},coats:[0],coat:0,seen:{},fails:{},tries:{},ach:{},roots:{},st:{words:0,letters:0,longest:'',len5:0,len6:0,len7:0,tiles:0,amber:0,rocks:0,wins:0,plays:0,time:0,pops:0,bestWord:0},set:{sfx:true,music:true,haptics:true,calm:false,relaxed:false}});
 export let S=load();
-function merge(d){ const f=fresh(); const o={...f,...d}; for(const k of ['tools','st','set','best','seen','fails','tries','ach','roots']) o[k]={...f[k],...(d[k]&&typeof d[k]==='object'?d[k]:{})}; o.stars=String(d.stars||'').replace(/[^0-3]/g,'0').padEnd(TOTAL,'0').slice(0,TOTAL); if(d.looks!==2){ o.looks=2; for(const k of 'aipt') delete o.seen[k]; } if(d.rules!==2){ o.rules=2; o.seen={}; } delete o.cur; return o; } // rules 2: tap any letters. Stars and coins carry over; half-played boards (cur, in older versions) do not
+function merge(d){ const f=fresh(); const o={...f,...d}; for(const k of ['st','set','best','seen','fails','tries','ach','roots']) o[k]={...f[k],...(d[k]&&typeof d[k]==='object'?d[k]:{})}; o.stars=String(d.stars||'').replace(/[^0-3]/g,'0').padEnd(TOTAL,'0').slice(0,TOTAL); if(d.looks!==2){ o.looks=2; for(const k of 'aipt') delete o.seen[k]; } if(d.rules!==2){ o.rules=2; o.seen={}; } delete o.cur; delete o.dew; delete o.tools; return o; } // rules 2: tap any letters. Stars carry over; half-played boards (cur, in older versions) do not
 function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.v===1) return merge(d); }catch{} return fresh(); }
 export function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); return true; }catch{ return false; } }
 export function reset(){ S=fresh(); save(); }

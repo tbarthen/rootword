@@ -9,7 +9,7 @@
 export const DIGRAPHS = ['qu','th','er','in','st','an','re','ing','ed','ch'];
 export const VAL = {a:1,b:3,c:3,d:2,e:1,f:4,g:2,h:4,i:1,j:8,k:5,l:1,m:3,n:1,o:1,p:3,q:10,r:1,s:1,t:1,u:1,v:4,w:4,x:8,y:4,z:10};
 
-// tile types: '' plain, d dew, r rock(n hits), i ice, a amber, p popper, t taproot, h thorn,
+// tile types: '' plain, r rock(n hits), i ice, a amber, p popper, t taproot, h thorn,
 // g rock ledge with a home under it, k key, l lock, s shifter(alt), e ember(n), w wild, u rune (5+ letters), c clay
 const BLOCKED = 'rhlcg';
 export const selectable = t => t.t==='' || !BLOCKED.includes(t.t);
@@ -31,7 +31,7 @@ export class Lex{
 }
 
 /* ---------- the bonus word: one per level ---------- */
-export const KEY_COINS=10, KEY_SECS=20;
+export const KEY_SECS=20;
 export function rootWord(s,words,len,f){ let any=''; for(let n=len;n>3;n--) for(let k=0;k<400;k++){ const w=f.pick(words); if(w.length!==n||/^(gimme|gonna|gotta|wanna)$/.test(w)||!assign(s,w)) continue; any=any||w; if(!/(s|ed|er|ing|est|ly)$/.test(w)) return w; } return any||'worm'; }
 // false once the letters still ahead can no longer make it (blocked letters may yet come free)
 export const keyPossible=s=>!!assign(s,s.key,{rows:[0,view(s)[1]],loose:true});
@@ -55,7 +55,7 @@ export function decodeCols(s){ return s.split('/').map(c=>{ const out=[]; let i=
 export function newState(level, seed=1){
   let id=1; const cols=decodeCols(level.b).map(c=>c.map(t=>t&&({...t,id:id++}))), H=cols[0].length;
   return { v:2, cols, w:cols.length, pips:level.p.map(p=>Array.isArray(p)?{c:p[0],r:p[1],done:false}:{c:p,r:H,done:false}), short:level.h??5, used:0, need:cols.flat().filter(t=>t?.t==='a').length, got:0,
-    creep:!!level.c, key:level.k||'', keyDone:false, score:0, dew:0, seed, id, h0:H, best:'', all:cols.flat().filter(isLetter).length, out:0 };
+    creep:!!level.c, key:level.k||'', keyDone:false, score:0, seed, id, h0:H, best:'', all:cols.flat().filter(isLetter).length, out:0 };
 }
 // the aim: use up the letters. all: how many the board began with; out: how many words and bombs have cleared. Rocks and ledges are not letters
 const isLetter=t=>!!t&&t.t!=='r'&&t.t!=='g';
@@ -66,7 +66,7 @@ export const height=s=>s.cols[0].length;
 export const clone=s=>({...s,cols:s.cols.map(c=>c.map(t=>t&&({...t}))),pips:s.pips.map(p=>({...p}))});
 export const active=s=>s.pips.filter(p=>!p.done);
 export const won=s=>s.pips.every(p=>p.done); // the worm is at the treasure: the level is over
-export const GEM=3, GEMS=10; // coins for a gem, and for finding them all
+export const GEMS=100; // points for finding every gem. Each one also gives a 3-letter word back
 // the row the screen follows: the worm that is furthest behind
 export function focus(s){ const a=active(s); if(a.length) return Math.max(...a.map(p=>p.r)); return 0; }
 export const VIEW=9; // rows a small screen shows; the game widens this to whatever the real screen shows
@@ -96,7 +96,7 @@ export function walls(s,p){ const [a,b]=ledge(s,p),out=[],r=p.r; if(r>0) for(let
 // where the worms would go if these tiles were used, without using them
 export function peek(s,path){ const n=clone(s),ev=[]; clearCells(n,path,ev); const m=ev.filter(e=>e.k==='move'); m.end=won(n)?share(n):null; return m; }
 // rock ledges, and the lowest open row of the home under one
-export const HOME_COINS=5, ledges=s=>s.cols.flatMap((col,c)=>col.map((t,r)=>t?.t==='g'?[c,r,t]:null).filter(Boolean));
+export const ledges=s=>s.cols.flatMap((col,c)=>col.map((t,r)=>t?.t==='g'?[c,r,t]:null).filter(Boolean));
 export const floor=(s,c,r)=>{ while(r>0&&!s.cols[c][r-1]) r--; return r; };
 // tiles drop into the gaps below them and the worms go as low as they can, until everything is at rest
 function settle(s,ev=[]){ const H=height(s), was=new Map, start=s.pips.map(p=>[[p.c,p.r]]); s.cols.forEach(col=>col.forEach((t,r)=>t&&was.set(t.id,r)));
@@ -107,7 +107,7 @@ function settle(s,ev=[]){ const H=height(s), was=new Map, start=s.pips.map(p=>[[
         for(const [p,i] of mine) if(!held.some(([q])=>q===p)) to(p,i,lo+out.length+(hi<H?1:0)); /* above whoever lives under this ledge */ while(out.length<hi-lo) out.push(null); all.push(...out); if(hi<H) all.push(col[hi]); lo=hi+1; } s.cols[c]=all; });
     s.pips.forEach((p,i)=>{ if(p.done) return; const path=route(s,p); if(path){ start[i].push(...path.slice(1)); [p.c,p.r]=path.at(-1); more=true; } if(p.r===0){ p.done=true; start[i].push([p.c,-1]); more=true; } }); }
   s.pips.forEach((p,i)=>{ const path=start[i]; if(path.length>1) ev.push({k:'move',pip:i,path,home:p.done,drop:path[0][1]-Math.max(0,path.at(-1)[1])}); });
-  for(const [c,r,g] of ledges(s)) if(!g.met&&s.pips.some((p,i)=>{ const at=[...start[i]]; if(!p.done){ const [a,b]=ledge(s,p); for(let x=a;x<=b;x++) at.push([x,p.r]); } const f=floor(s,c,r); return f<r&&at.some(([x,y])=>x===c?y===f+1&&y<r:Math.abs(x-c)===1&&y===f); })){ g.met=1; s.dew+=HOME_COINS; ev.push({k:'meet',id:g.id,c,r:r-1}); }
+  for(const [c,r,g] of ledges(s)) if(!g.met&&s.pips.some((p,i)=>{ const at=[...start[i]]; if(!p.done){ const [a,b]=ledge(s,p); for(let x=a;x<=b;x++) at.push([x,p.r]); } const f=floor(s,c,r); return f<r&&at.some(([x,y])=>x===c?y===f+1&&y<r:Math.abs(x-c)===1&&y===f); })){ g.met=1; s.short++; ev.push({k:'meet',id:g.id,c,r:r-1}); }
   s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(t&&was.get(t.id)!==r) ev.push({k:'fall',id:t.id,c,from:was.get(t.id),to:r}); })); return ev; }
 // digs saved before tiles fell: close the gaps
 export function steady(s){ if(!won(s)) settle(s); return s; }
@@ -128,18 +128,17 @@ function clearCells(s,path,ev,{byWord=true}={}){
       if(n.t==='r'){ hit.add(n.id); if(--n.n<=0) gone.set(n.id,{c:c+x,r:r+y,t:n,why:'crack'}); else ev.push({k:'crack',...at}); }
       else if(n.t==='h'){ hit.add(n.id); n.t=''; thorns++; ev.push({k:'free',...at}); }
       else if(n.t==='c'){ hit.add(n.id); n.t=''; ev.push({k:'reveal',...at}); } } }
-  let key=false; for(const g of gone.values()){ if(g.t.t==='k') key=true; if(g.t.t==='a'){ s.dew+=GEM; if(++s.got===s.need){ s.dew+=GEMS; ev.push({k:'gems'}); } } if(g.t.t==='d') s.dew+=3; if(isLetter(g.t)) s.out++; ev.push({k:'gone',...g}); }
+  let key=false; for(const g of gone.values()){ if(g.t.t==='k') key=true; if(g.t.t==='a'){ s.short++; if(++s.got===s.need){ s.score+=GEMS; ev.push({k:'gems'}); } } if(isLetter(g.t)) s.out++; ev.push({k:'gone',...g}); }
   for(const g of gone.values()) s.cols[g.c][g.r]=null;
   if(key) for(const col of s.cols) for(const t of col) if(t?.t==='l'){ t.t=''; ev.push({k:'unlock',id:t.id}); }
   settle(s,ev); return {thorns,n:gone.size};
 }
 
-export const LONG={5:1,6:2,7:4}; // coins for long words. Each also gives a 3-letter word back
 export function playWord(s,path,word,{rewards=true}={}){
   const ev=[]; const last=path[path.length-1]; const hadRune=path.some(([c,r])=>s.cols[c][r].t==='u');
   const pts=wordScore(s,path,word); s.score+=pts; s.used++; if(word.length===3) s.short--; if(word.length>s.best.length) s.best=word;
   ev.push({k:'word',word,pts,c:last[0],r:last[1]});
-  if(s.key&&!s.keyDone&&word===s.key){ s.keyDone=true; s.dew+=KEY_COINS; s.short++; ev.push({k:'key'},{k:'extra',n:1}); }
+  if(s.key&&!s.keyDone&&word===s.key){ s.keyDone=true; s.short++; ev.push({k:'key'},{k:'extra',n:1}); }
   const {thorns}=clearCells(s,path,ev);
   // end of turn: embers, shifters, creeping thorns
   for(const col of s.cols) for(const t of col){ if(!t) continue;
@@ -148,7 +147,7 @@ export function playWord(s,path,word,{rewards=true}={}){
   if(s.creep&&!thorns&&!won(s)){ const opts=[]; s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(t?.t==='h') for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){ const n=s.cols[c+x]?.[r+y]; if(n&&n.t==='') opts.push(n); } }));
     if(opts.length){ const n=opts[Math.floor(rnd(s)*opts.length)]; n.t='h'; ev.push({k:'creep',id:n.id}); } }
   // long words plant a helper on a plain tile close to a pip
-  const len=word.length; if(rewards&&len>=5){ s.dew+=LONG[Math.min(7,len)]; const a=active(s)[0], [c0,r0]=a?[a.c,a.r-2]:last; const o=[];
+  const len=word.length; if(rewards&&len>=5){ const a=active(s)[0], [c0,r0]=a?[a.c,a.r-2]:last; const o=[];
     s.cols.forEach((col,c)=>col.forEach((t,r)=>{ if(t&&t.t==='') o.push([Math.abs(c-c0)+Math.abs(r-r0)+rnd(s)*1.5,t]); })); o.sort((x,y)=>x[0]-y[0]);
     if(o.length){ const t=o[Math.min(1,o.length-1)][1]; const kind=len>=7?'w':'p'; t.t=kind; if(kind==='w') t.ch='?'; ev.push({k:'gift',id:t.id,kind}); }
     s.short++; ev.push({k:'extra',n:1}); }
